@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>에빌리오스 위키</title>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eeecf1;--paper:#fff;--ink:#231b2b;--line:#cdc6d6;--head:#2b1638;--link:#5b2a86;--red:#b3261e;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#17121d;--paper:#211a29;--ink:#e8e2ee;--line:#463a52;--head:#35184a;--link:#c9a2f0;--red:#ff8a80}}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 'Noto Sans KR',sans-serif}
+header{background:var(--head);padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+header a{color:#fff;font:700 20px 'Gowun Batang',serif;margin-right:auto;text-decoration:none}
+.sins{height:5px;background:linear-gradient(90deg,#e8c02f 0 14.3%,#e47a1f 0 28.6%,#c52b2b 0 42.9%,#2f8f55 0 57.2%,#2866b8 0 71.5%,#7a3da8 0 85.8%,#777 0)}
+main{max-width:960px;margin:16px auto;padding:20px;background:var(--paper);border:1px solid var(--line);overflow-wrap:anywhere}
+h1,h2,h3,h4,h5,h6{font-family:'Gowun Batang',serif;line-height:1.4}
+h2,h3,h4,h5,h6{border-bottom:1px solid var(--line);cursor:pointer}
+a{color:var(--link)} a.new{color:var(--red)}
+input,button,textarea{font:inherit;padding:5px 10px;color:var(--ink);background:var(--paper);border:1px solid var(--line)}
+textarea{width:100%;height:55vh;box-sizing:border-box;font-family:monospace}
+.tw{overflow-x:auto} table{border-collapse:collapse;margin:8px 0} td{border:1px solid var(--line);padding:4px 10px}
+blockquote{border:1px dashed var(--line);border-left:5px solid var(--link);margin:8px 0;padding:8px 14px}
+pre{background:var(--bg);padding:10px;overflow:auto;white-space:pre-wrap}
+nav.toc{display:inline-block;border:1px solid var(--line);padding:8px 20px}
+img,iframe{max-width:100%} .hide{display:none}
+.cats{border:1px solid var(--line);border-radius:4px;padding:6px 12px;margin:10px 0}
+.form{display:grid;gap:10px;max-width:420px} select{font:inherit;padding:5px;color:var(--ink);background:var(--paper)}
+.tw.right{float:right;margin-left:12px;max-width:100%}
+@media(max-width:700px){.tw.right{float:none;margin-left:0}}
+body.plain .helper{display:none!important}
+#pop{position:absolute;left:5vw;right:5vw;max-width:520px;margin:auto;background:var(--paper);border:1px solid var(--link);border-radius:4px;padding:10px 14px;box-shadow:0 4px 16px #0005;z-index:5}
+.indent{margin-left:1.5em} caption{font-weight:700}
+header button{color:#fff;background:none;border-color:#ffffff55;cursor:pointer}
+#drawer{background:var(--paper);border-bottom:1px solid var(--line);padding:6px 16px}
+#drawer:not([hidden]){display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+#drawer button{border:0;padding:0;background:none;color:var(--link);cursor:pointer;text-decoration:underline}
+dialog{width:min(600px,92vw);max-height:85vh;box-sizing:border-box;background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+dialog::backdrop{background:#0008} #close{float:right} #syn td{white-space:pre-wrap;font-family:monospace}
+</style>
+</head>
+<body>
+<header>
+<button id="menu" aria-label="메뉴" aria-expanded="false">☰</button>
+<a id="home" href="#w/대문">에빌리오스 위키</a>
+<input id="q" type="search" placeholder="문서 검색 또는 새 제목" aria-label="문서 검색">
+</header>
+<nav id="drawer" hidden><a href="#w/대문">대문</a><a href="#all">문서 목록</a><button id="help">문법 도움말</button><a href="#d">토론</a><a href="#rq">편집 요청 목록</a><a href="#login">로그인 / 내 계정</a>
+<a href="#new">새 문서 만들기</a><a href="#t">틀 목록</a><a href="#c">분류 목록</a></nav>
+<dialog id="guide" aria-label="문법 도움말"><button id="close">닫기</button><h2>문법 도움말</h2><div class="tw"><table id="syn"></table></div></dialog>
+<div class="sins"></div>
+<div id="err" role="alert" style="color:var(--red);padding:0 16px"></div>
+<main id="app">불러오는 중…</main>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script>
+addEventListener('error',e=>{ document.getElementById('err').textContent='오류 (v2): '+(e.message||(e.target.src||'')+' 파일을 불러오지 못했습니다.'); },true);
+</script>
+<script src="config.js"></script>
+<script src="namumark.js"></script>
+<script>
+const API_URL = window.API_URL || '';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const store = {get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},
+  set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+let docs = Object.create(null);
+
+let pageTitle = '';
+
+/* ───── 저장소 ───── */
+async function load(){
+  if(API_URL){
+    const r = await (await fetch(API_URL)).json();
+    docs = Object.assign(Object.create(null), r.docs); posts = r.posts || [];
+  } else Object.assign(docs, JSON.parse(store.get('wiki')||'{}'));
+}
+async function save(title,text,rev,password){
+  if(!API_URL){ docs[title]={text,rev:rev+1}; store.set('wiki',JSON.stringify(docs)); return; }
+  const r = await (await fetch(API_URL,{method:'POST',body:JSON.stringify({title,text,rev,password,token:me?.token})})).json();
+  if(!r.ok) throw new Error(r.error);
+  docs[title]={...docs[title],text,rev:r.rev};
+}
+
+/* ───── 계정과 토론 ───── */
+let posts = [], me = null;
+try{ me = JSON.parse(store.get('me')) }catch(e){}
+const personal = t => t.match(/^(사용자|연습장):([^\/]+)/)?.[2];
+const enc = encodeURIComponent;
+async function api(body){
+  const r = await (await fetch(API_URL,{method:'POST',body:JSON.stringify(body)})).json();
+  if(!r.ok) throw new Error(r.error);
+  return r;
+}
+const canEdit = t => !API_URL || !!me && (personal(t) ? personal(t)===me.name || me.role==='admin' : !docs[t]?.locked || !!me.role);
+const needSheet = '<p>config.js에 스프레드시트(Apps Script) 주소를 넣어야 쓸 수 있어요.</p>';
+function loginPage(){
+  const app=$('#app');
+  if(!API_URL) return app.innerHTML='<h1>로그인</h1>'+needSheet;
+  if(me){
+    app.innerHTML=`<h1>${esc(me.name)} 님</h1><p><a href="#w/${enc('사용자:'+me.name)}">내 프로필 문서</a><br><a href="#w/${enc('연습장:'+me.name)}">내 연습장</a><br><a href="#d">토론</a>${me.role==='admin'?'<br><a href="#adm">유저 관리</a>':''}</p><button id="out_">로그아웃</button>`;
+    $('#out_').onclick=()=>{ me=null; store.del('me'); loginPage(); };
+    return;
+  }
+  app.innerHTML=`<h1>로그인 · 회원가입</h1>
+    <blockquote style="border-color:var(--red)"><b>절대 개인정보를 입력하지 마세요.</b> 실명, 이메일, 전화번호, 생일 등은 닉네임·비밀번호·문서·토론 어디에도 쓰면 안 됩니다. 계정은 개인이 관리하는 스프레드시트에 저장되며 보안을 보장하지 않습니다. <b>다른 사이트에서 쓰는 비밀번호는 절대 사용하지 마세요.</b></blockquote>
+    <div class="form"><input id="un" placeholder="닉네임 (실명 금지, 2~16자)" aria-label="닉네임" maxlength="16"><input id="up" type="password" placeholder="이 위키 전용 비밀번호 (8자 이상)" aria-label="비밀번호" maxlength="64">
+    <label><input id="agree" type="checkbox"> 개인정보를 입력하지 않겠습니다 (가입 시 필수)</label>
+    <button id="in_">로그인</button><button id="join">회원가입</button><span id="msg" role="status"></span></div>`;
+  const send = async action => {
+    if(action=='signup' && !$('#agree').checked) return $('#msg').textContent='경고를 읽고 체크해 주세요.';
+    $('#msg').textContent='확인 중…';
+    try{ const r=await api({action,name:$('#un').value.trim(),password:$('#up').value}); me={name:r.name,token:r.token,role:r.role}; store.set('me',JSON.stringify(me)); loginPage(); }
+    catch(e){ $('#msg').textContent=e.message; }
+  };
+  $('#in_').onclick=()=>send('login'); $('#join').onclick=()=>send('signup');
+}
+// 토론 내용은 문법을 해석하지 않고 글자 그대로 보여줌
+function talkPage(doc,id){
+  const app=$('#app');
+  if(!API_URL) return app.innerHTML='<h1>토론</h1>'+needSheet;
+  const thread = id ? posts.filter(p=>p.id===id) : null;
+  if(id && !thread.length) return app.innerHTML='<p>없는 토론입니다.</p>';
+  const first = thread?.[0];
+  const list = () => [...new Map(posts.filter(p=>!doc||p.doc===doc).map(p=>[p.id,p])).values()].reverse()
+    .map(p=>`<div><a href="#th/${enc(p.id)}">${esc(p.topic)}</a> ${esc(p.doc)}</div>`).join('') || '<p>아직 토론이 없습니다.</p>';
+  app.innerHTML = (id ? `<h1>${esc(first.topic)}</h1>`+thread.map(p=>`<blockquote><b>${esc(p.name)}</b> ${new Date(p.time).toLocaleString('ko-KR')}<div style="white-space:pre-wrap">${esc(p.text)}</div></blockquote>`).join('')
+      : `<h1>${doc?esc(doc)+' ':''}토론</h1>`+list())
+    + (me ? `<div class="form">${id?'':'<input id="topic" placeholder="토론 주제" maxlength="100">'}<textarea id="say" style="height:7em" maxlength="2000" placeholder="내용 (개인정보 입력 금지)"></textarea><button id="send">${id?'댓글 달기':'토론 열기'}</button><span id="msg" role="status"></span></div>` : '<p><a href="#login">로그인</a>하면 글을 쓸 수 있어요.</p>');
+  if(me) $('#send').onclick = async e => {
+    e.target.disabled=true;
+    try{ const r=await api({action:'post',token:me.token,id,doc:first?first.doc:doc,topic:first?first.topic:$('#topic').value,text:$('#say').value});
+      posts.push(r.post); id ? talkPage(doc,id) : location.hash='th/'+enc(r.post.id); }
+    catch(err){ $('#msg').textContent=err.message; e.target.disabled=false; }
+  };
+}
+
+/* ───── 역사·편집 요청·관리 ───── */
+const when = t => new Date(t).toLocaleString('ko-KR');
+async function historyPage(title){
+  const app=$('#app');
+  if(!API_URL) return app.innerHTML='<h1>역사</h1>'+needSheet;
+  app.innerHTML='불러오는 중…';
+  const {list}=await api({action:'history',title});
+  app.innerHTML=`<h1>${esc(title)} 역사</h1>`+(list.length?'':'<p>기록이 없습니다.</p>')+list.slice().reverse().map(h=>`<details><summary>r${h.rev} · ${when(h.time)} · ${esc(h.by)}</summary><pre>${esc(h.text)}</pre><button data-rev="${h.rev}">이 버전으로 되돌리기</button></details>`).join('')
+    +`<p><input id="pw" type="hidden" ${me?.role||personal(title)?'hidden':''}> <span id="msg" role="status"></span></p>`;
+  app.querySelectorAll('[data-rev]').forEach(n=>n.onclick=async()=>{
+    n.disabled=true;
+    try{ await save(title,list.find(h=>h.rev==n.dataset.rev).text,docs[title]?.rev||0,$('#pw').value); location.hash='w/'+enc(title); }
+    catch(e){ $('#msg').textContent='되돌리기 실패: '+e.message; n.disabled=false; }
+  });
+}
+function requestPage(title){
+  const app=$('#app');
+  if(!API_URL) return app.innerHTML='<h1>편집 요청</h1>'+needSheet;
+  if(me) return app.innerHTML=`<p>로그인 상태에서는 <a href="#e/${enc(title)}">직접 편집</a>하세요.</p>`;
+  const rev=docs[title]?.rev||0;
+  app.innerHTML=`<h1>${esc(title)} 편집 요청</h1><textarea id="src"></textarea><p><input id="note" placeholder="수정 이유" maxlength="200"> <button id="ask">요청 보내기</button> <span id="msg" role="status"></span></p>`;
+  $('#src').value=docs[title]?.text||'';
+  $('#ask').onclick=async e=>{
+    e.target.disabled=true;
+    try{ await api({action:'request',title,rev,text:$('#src').value,note:$('#note').value}); $('#msg').textContent='요청을 보냈어요.'; }
+    catch(err){ $('#msg').textContent=err.message; e.target.disabled=false; }
+  };
+}
+async function requestsPage(){
+  const app=$('#app');
+  if(!API_URL||!me) return app.innerHTML='<p><a href="#login">로그인</a>이 필요해요.</p>';
+  app.innerHTML='불러오는 중…';
+  const {list}=await api({action:'requests',token:me.token});
+  app.innerHTML='<h1>편집 요청 목록</h1><p id="msg" role="status"></p>'+(list.length?'':'<p>요청이 없습니다.</p>')+list.slice().reverse().map(r=>`<details><summary>[${esc(r.status)}] ${esc(r.title)} · ${esc(r.name)} · ${esc(r.note)}</summary><h4>현재 문서</h4><pre>${esc(docs[r.title]?.text||'')}</pre><h4>요청한 내용</h4><pre>${esc(r.text)}</pre>${r.status=='대기'?`<button data-id="${esc(r.id)}" data-ok="1">승인</button> <button data-id="${esc(r.id)}" data-ok="">거절</button>`:''}</details>`).join('');
+  app.querySelectorAll('button[data-id]').forEach(n=>n.onclick=async()=>{
+    n.disabled=true;
+    try{ await api({action:'resolve',token:me.token,id:n.dataset.id,accept:!!n.dataset.ok}); await load(); requestsPage(); }
+    catch(e){ $('#msg').textContent=e.message; n.disabled=false; }
+  });
+}
+async function adminPage(){
+  const app=$('#app');
+  if(!API_URL||me?.role!=='admin') return app.innerHTML='<p>관리자만 볼 수 있습니다.</p>';
+  app.innerHTML='불러오는 중…';
+  const {list}=await api({action:'users',token:me.token});
+  app.innerHTML=`<h1>유저 목록 (${list.length})</h1><div class="tw"><table>${list.map((u,i)=>`<tr><td>${esc(u.name)}</td><td>${{admin:'관리자',sub:'부관리자'}[u.role]||'일반'}</td><td>${when(u.time)}</td><td>${u.role=='admin'?'':`<button data-i="${i}">${u.role?'부관리자 해제':'부관리자 지정'}</button>`}</td></tr>`).join('')}</table></div><p id="msg" role="status"></p>`;
+  app.querySelectorAll('[data-i]').forEach(n=>n.onclick=async()=>{
+    const u=list[n.dataset.i]; n.disabled=true;
+    try{ await api({action:'setRole',token:me.token,name:u.name,role:u.role?'':'sub'}); adminPage(); }
+    catch(e){ $('#msg').textContent=e.message; n.disabled=false; }
+  });
+}
+
+/* ───── 화면 ───── */
+const open = (mode,t) => location.hash = mode+'/'+encodeURIComponent(t);
+const TEMPLATES = {
+'인물 문서': String.raw`[include(틀:)]
+[include(틀:)]
+||<-2><table width=450><tablealign=right><tablebordercolor=#43141a><tablebgcolor=#fff,#191919><colbgcolor=#43141a><colcolor=#fff> '''에빌리오스 시리즈의 등장인물''' [br] {{{+1 '''{제목}'''}}}[br]'''일본어 표기 | 영어 표기''' ||
+||<-2><bgcolor=#ffffff><nopad> [[파일:{제목} 프로필.png|width=100%]] ||
+||<width=25%> '''이명''' ||'''이명[br]일본어 | 영어''' ||
+|| '''출생''' || ||
+|| '''국적''' || ||
+|| '''성별''' || ||
+|| '''소속''' || ||
+|| '''직위''' || ||
+|| '''가족''' || ||
+|| '''VOCALOID''' || ||
+
+[목차]
+[clearfix]
+== 개요 ==
+||<tablebordercolor=#43141a><bgcolor=#43141a><tablealign=left> ||<width=600><bgcolor=#fff,#191919>{{{#!wiki style="margin: 10px"
+{{{-1 '''대표 대사'''}}}}}} ||
+
+[[에빌리오스 시리즈]]의 등장인물.
+
+== 작중 행적 ==
+=== 시대 ===
+
+== 등장 곡 ==
+||<-3><tablebgcolor=#fff,#1f2023><bgcolor=#43141a><tablebordercolor=#43141a> {{{#fff '''등장 곡'''}}} ||
+||<width=15%><bgcolor=#43141a> {{{#fff '''연대'''}}} ||<width=25%><bgcolor=#43141a> {{{#fff '''제목'''}}} ||<width=60%><bgcolor=#43141a> {{{#fff '''비고'''}}} ||
+|| 연도 || [[곡 제목]] || '''첫 등장''' ||
+
+== 기타 ==
+ * 
+
+[[분류:에빌리오스 시리즈/등장인물]]
+`,
+'악곡 문서': String.raw`[[분류:시리즈 분류]][[분류:오리지널 곡/연도]]
+[include(틀:)]
+||<table align=center><#fff,#000><tablebordercolor=#ef7793,#50545e><nopad> [[파일:{제목}.jpg|width=100%]] ||
+
+||<-3><table align=right><bgcolor=#ef7793,#383b40><tablebgcolor=#fff,#2d2f34><tablebordercolor=#ef7793,#50545e><colbgcolor=#f7f2df,#1f2023><tablecolor=#373a3c,#ddd><color=#FFFFFF> '''{{{+2 원제}}}'''[br]{제목} ||
+|| '''가수''' ||<-2> ||
+|| '''작곡가''' ||<-2><|3> [[mothy_악의P]] ||
+|| '''작사가''' ||
+|| '''조교자''' ||
+|| '''일러스트레이터''' ||<-2> ||
+|| '''페이지''' || [[https://www.nicovideo.jp/|니코니코]] || [[https://youtu.be/|유튜브]] ||
+|| '''투고일''' ||<-2> 0000년 00월 00일 ||
+[목차]
+[clearfix]
+== 개요 ==
+>원문 대사
+>번역 대사
+{제목}은(는) mothy_악의P의 노래이다.
+== 영상 ==
+||<bgcolor=#ef7793> {{{#fff '''니코니코 동화'''}}} ||
+||<tablebordercolor=#ef7793,#50545e><tablealign=center> {{{#!wiki style="margin: -5px -10px"
+[nicovideo(sm0, width=640, height=360)]}}} ||
+
+||<bgcolor=#ef7793> {{{#fff '''Youtube'''}}} ||
+||<tablebordercolor=#ef7793,#50545e><tablealign=center> {{{#!wiki style="margin: -5px -10px"
+[youtube(영상ID, width=640, height=360)]}}} ||
+
+== 앨범 수록 ==
+||<|2><tablebgcolor=#fff,#1f2023><nopad> [[파일:앨범.png|height=177]] ||<colbgcolor=#d3d3d3,#383b40> '''번역명''' || ||
+|| '''원제''' || ||
+
+== 가사 ==
+||<bgcolor=#ef7793><tablebgcolor=#f7f2df><tablecolor=#000000,#878787><color=#fff><tablealign=center> 일본어 가사 ||
+|| 발음 ||
+|| 번역 ||
+||<bgcolor=#46505F><color=#fff> ''일본어 (대사·상품명)'' ||
+||<bgcolor=#E3E3E3> ''번역'' ||
+||<bgcolor=#ffffff,#000000> [[https://|번역 출처 - 작성자]] ||
+||<bgcolor=#ffffff,#000000> [[https://|원어 출처]] ||
+
+== 여담 ==
+ * 
+`
+};
+const fill = (name,title) => TEMPLATES[name].split('{제목}').join(title);
+const tplOptions = first => `<option value="">${first}</option>`+Object.keys(TEMPLATES).map(n=>`<option>${n}</option>`).join('');
+// 프로필 대표 색: 첫 tablebordercolor 값을 기준으로 문서 전체에서 바꿈
+const themeOf = text => text.match(/tablebordercolor=(#[0-9a-f]{6}|#[0-9a-f]{3})/i)?.[1];
+const toRgb = h => (h.length<6 ? [...h.slice(1)].map(x=>x+x) : h.slice(1).match(/../g)).map(x=>parseInt(x,16));
+function toHsl(c){
+  const [r,g,b]=toRgb(c).map(v=>v/255), M=Math.max(r,g,b), m=Math.min(r,g,b), d=M-m, l=(M+m)/2;
+  const h = !d ? 0 : M==r ? ((g-b)/d+6)%6 : M==g ? (b-r)/d+2 : (r-g)/d+4;
+  return [h*60, d ? d/(1-Math.abs(2*l-1)) : 0, l];
+}
+function fromHsl(h,s,l){
+  const f = n => { const k=(n+h/30)%12, v=l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1)); return Math.round(v*255).toString(16).padStart(2,'0'); };
+  return '#'+f(0)+f(8)+f(4);
+}
+// 배경·테두리·그라데이션 색을 모두 새 색 계열로 바꿈(밝기는 유지). 흰색이면 전부 흰색
+function recolor(text,next){
+  const old=themeOf(text); if(!old) return null;
+  const base=toRgb(old), [h,s]=toHsl(next);
+  const tone = c => {
+    if(next==='#ffffff' || toRgb(c).every((v,i)=>Math.abs(v-base[i])<=2)) return next;
+    const l=toHsl(c)[2];
+    return l>=.995 || l<=.005 ? c : fromHsl(h,s,l);
+  };
+  const swap = v => v.replace(/#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/gi, tone);
+  return text
+    .replace(/((?:bgcolor|bordercolor)\s*=\s*|<(?=#)|background(?:-color)?\s*:\s*|border(?:-\w+)*\s*:[^;"#\n]*)(#[0-9a-f]+(?:\s*,\s*#[0-9a-f]+)?)/gi, (_,p,v)=>p+swap(v))
+    .replace(/gradient\((?:[^()]|\([^()]*\))*\)/gi, swap)
+    .split('\n').map(line=>{
+      const [r,g,b]=toRgb(line.match(/bgcolor\s*=\s*(#[0-9a-f]{6}|#[0-9a-f]{3})/i)?.[1] || next);
+      const ink = r*.299+g*.587+b*.114 > 150 ? '#000' : '#fff';
+      return line.replace(/(colcolor=|<color=|\{\{\{)#(?:ffffff|fff|000000|000)(?![0-9a-f,])/gi,(_,p)=>p+ink);
+    }).join('\n');
+}
+let preset = null, from = '';
+const links = list => list.sort().map(t=>`<div><a href="#w/${encodeURIComponent(t)}">${esc(t)}</a></div>`).join('') || '<p>아직 없습니다.</p>';
+// 직접 쓴 분류와 틀을 통해 붙은 분류
+const catsOf = (text,depth=0) => [...text.matchAll(/\[\[분류:([^\]|#]+)/g)].map(m=>m[1])
+  .concat(depth>2 ? [] : [...text.matchAll(/\[include\(([^,)]+)/g)].flatMap(m=>catsOf(docs[m[1].trim()]?.text||'',depth+1)));
+const autoCats = () => [...new Set(Object.values(docs).flatMap(d=>catsOf(d.text).map(c=>'분류:'+c)))];
+function newPage(target){
+  const app=$('#app');
+  app.innerHTML=`<h1>새 문서 만들기</h1><div class="form">
+    <label><input id="helpers" type="checkbox"> 편의 기능 사용 (문서 양식·프로필 색)</label>
+    <select id="type" aria-label="문서 종류"><option value="">일반 문서</option><option value="틀:">틀</option><option value="r">넘겨주기</option></select>
+    <input id="nt" placeholder="문서 제목" aria-label="문서 제목" maxlength="200">
+    <select id="ntpl" class="helper" aria-label="문서 양식">${tplOptions('양식 없음')}</select>
+    <input id="nc" placeholder="분류 (쉼표로 구분, 선택)" aria-label="분류">
+    <input id="rt" placeholder="넘겨줄 대상 문서" aria-label="넘겨줄 대상 문서" list="titles">
+    <datalist id="titles">${Object.keys(docs).map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
+    <input id="pw" type="hidden" aria-label="편집 비밀번호">
+    <button id="make">만들기</button><span id="msg" role="status"></span></div>`;
+  const sync = () => { const r=$('#type').value=='r'; $('#rt').hidden=$('#pw').hidden=!r; $('#nc').hidden=r; $('#ntpl').hidden=$('#type').value!=''; $('#make').textContent=r?'넘겨주기 저장':'편집 시작'; };
+  $('#helpers').checked = !plain();
+  $('#helpers').onchange = e => { document.body.classList.toggle('plain', !e.target.checked); store.set('helpers', e.target.checked?'on':'off'); };
+  if(target){ $('#type').value='r'; $('#rt').value=target; }
+  $('#type').onchange=sync; sync();
+  $('#make').onclick = async () => {
+    const type=$('#type').value, name=$('#nt').value.trim(), say=m=>$('#msg').textContent=m;
+    if(!name) return say('제목을 입력하세요.');
+    if(/[\[\]|#{}]/.test(name)) return say('제목에 [ ] | # { } 는 쓸 수 없어요.');
+    const title = type=='r' || name.startsWith(type) ? name : type+name;
+    if(docs[title]) return say('이미 있는 문서입니다: '+title);
+    if(type=='r'){
+      const to=$('#rt').value.trim();
+      if(!docs[to] || /^#(redirect|넘겨주기)/.test(docs[to].text)) return say('대상은 이미 있는 일반 문서여야 해요.');
+      $('#make').disabled=true; say('저장 중…');
+      try{ await save(title,'#redirect '+to,0,$('#pw').value); open('w',to); }
+      catch(e){ say('저장 실패: '+e.message); $('#make').disabled=false; }
+      return;
+    }
+    const cats=$('#nc').value.split(',').map(c=>c.trim().replace(/^분류:/,'')).filter(Boolean).map(c=>`[[분류:${c}]]`).join('');
+    const body = type=='틀:' ? '||<tablewidth=100%><bgcolor=#2b1638><color=#fff> @제목=틀 제목@ ||\n|| @내용=내용@ ||' : plain() ? '' : '[목차]\n\n== 개요 ==\n';
+    const tpl = type=='' && !plain() ? $('#ntpl').value : '';
+    if(tpl) store.del('draft:'+title);
+    preset={title, text:(cats?cats+'\n':'')+(tpl?fill(tpl,title):body)}; open('e',title);
+  };
+}
+
+// 저장한 문서에 달린 분류 중 문서가 없는 것은 자동 생성
+async function makeCats(text,pw){
+  const plain = text.replace(/\{\{\{[\s\S]*?\}\}\}/g,'').replace(/^##.*$/gm,'');
+  for(const c of new Set(catsOf(plain).map(c=>c.trim()))){
+    const t='분류:'+c;
+    if(!c || c.includes('@') || docs[t]) continue;
+    try{ await save(t,'',0,pw); }catch(e){ console.warn(t,e); }
+  }
+}
+
+function show(){
+  const [mode,...rest] = location.hash.slice(1).split('/');
+  let title; try{ title = decodeURIComponent(rest.join('/')) }catch(e){}
+  title = title || '대문';
+  const d = docs[title], app = $('#app');
+  pageTitle = title;
+  if(mode=='login') loginPage();
+  else if(mode=='h') historyPage(title);
+  else if(mode=='r') requestPage(title);
+  else if(mode=='rq') requestsPage();
+  else if(mode=='adm') adminPage();
+  else if(mode=='d') talkPage(rest.length && title!=='대문' ? title : '');
+  else if(mode=='th') talkPage('', title);
+  else if(mode=='new') newPage(rest.length ? title : '');
+  else if(mode=='t') app.innerHTML='<h1>틀 목록</h1><p></p>'+links(Object.keys(docs).filter(t=>t.startsWith('틀:')));
+  else if(mode=='c') app.innerHTML='<h1>분류 목록</h1>'+links([...new Set(Object.keys(docs).filter(t=>t.startsWith('분류:')).concat(autoCats()))]);
+  else if(mode=='all'){
+    app.innerHTML = '<h1>문서 목록</h1>' + links([...new Set(Object.keys(docs).concat(autoCats()))]);
+  } else if(mode=='e'){
+    const key='draft:'+title, draft=store.get(key), rev=d?.rev||0;
+    app.innerHTML = `<h1>${esc(title)} 편집</h1><p class="helper">${/^(틀|분류):/.test(title)?'':`<select id="tpl" aria-label="문서 양식">${tplOptions('양식 불러오기')}</select>`} <label>프로필 색 <input id="clr" type="color"></label> <input id="hex" type="text" placeholder="#000000" aria-label="색상 코드" maxlength="7" style="width:7.5em"></p><textarea id="src"></textarea>
+      <p><input id="pw" type="hidden" ${personal(title)||me?.role?'hidden':''}> <button id="pv">미리보기</button> <button id="sv">저장</button> <span id="msg" role="status">${draft!==null?'임시저장본을 불러왔습니다.':''}</span></p><div id="out"></div>`;
+    $('#src').value = draft ?? d?.text ?? (preset?.title===title ? preset.text : plain() ? '' : '[목차]\n\n== 개요 ==\n');
+    $('#src').oninput = e => store.set(key,e.target.value);
+    const syncColor = () => { let c=themeOf($('#src').value)||'#43141a'; if(c.length==4) c='#'+[...c.slice(1)].map(x=>x+x).join(''); $('#clr').value=c; showRgb(c); };
+    const showRgb = c => $('#hex').value=c;
+    let origin = '', last = null;
+    const apply = next => {
+      // 색을 연달아 바꿔도 처음 색 구성을 기준으로 계산
+      if($('#src').value!==last) origin=$('#src').value;
+      const t=recolor(origin,next);
+      if(t===null) return $('#msg').textContent='색을 바꿀 프로필 표(tablebordercolor)가 없어요. 양식을 먼저 불러오세요.';
+      last=t;
+      $('#src').value=t; store.set(key,t); $('#clr').value=next; showRgb(next);
+      $('#msg').textContent='색을 바꿨어요. 미리보기로 확인하세요. (v6)';
+    };
+    $('#hex').onchange = e => {
+      const m=e.target.value.trim().match(/^#?([0-9a-f]{6})$/i);
+      if(!m) return $('#msg').textContent='색상 코드는 #000000 형식(6자리)으로 입력하세요.';
+      apply('#'+m[1].toLowerCase());
+    };
+    syncColor();
+    $('#clr').onchange = e => apply(e.target.value);
+    if($('#tpl')) $('#tpl').onchange = e => {
+      const t=e.target.value && fill(e.target.value,title), cur=$('#src').value.trim(); e.target.value='';
+      if(!t) return;
+      const before=$('#src').value;
+      $('#msg').innerHTML='양식을 불러왔습니다. (v2) <button id="undo">이전 내용으로 되돌리기</button>';
+      $('#undo').onclick=()=>{ $('#src').value=before; store.set(key,before); $('#msg').textContent='되돌렸습니다.'; syncColor(); };
+      $('#src').value=t; store.set(key,t); syncColor();
+    };
+    $('#pv').onclick = () => { $('#out').innerHTML = render($('#src').value); math(); };
+    $('#sv').onclick = async e => {
+      e.target.disabled = true; $('#msg').textContent='저장 중…';
+      try{
+        const text=$('#src').value, pw=$('#pw').value;
+        await save(title,text,rev,pw); store.del(key);
+        if(!personal(title)) await makeCats(text,pw); open('w',title);
+      }
+      catch(err){ $('#msg').textContent='저장 실패: '+err.message; e.target.disabled=false; }
+    };
+  } else {
+    const red = d?.text.match(/^#(?:redirect|넘겨주기)\s+(.+)/);
+    if(red && docs[red[1].trim()] && !/^#(?:redirect|넘겨주기)/.test(docs[red[1].trim()].text)) { from = title; return open('w',red[1].trim()); }
+    let extra='';
+    if(title.startsWith('분류:')) extra='<h2>속한 문서</h2>'+links(Object.keys(docs).filter(t=>catsOf(docs[t].text).includes(title.slice(3))));
+    if(title.startsWith('틀:')) extra=`<h2>사용법</h2><code>[include(${esc(title)})]</code><h2>이 틀을 쓰는 문서</h2>`+links(Object.keys(docs).filter(t=>docs[t].text.includes('[include('+title+')')||docs[t].text.includes('[include('+title+',')));
+    const auto = !d && autoCats().includes(title);
+    const note = from ? `<p><a href="#e/${encodeURIComponent(from)}">${esc(from)}</a>에서 넘어옴</p>` : '';
+    from='';
+    app.innerHTML = `<h1>${esc(title)}</h1>${note}<button id="ed">${d?'편집':auto?'분류 설명 추가':'새 문서 작성'}</button> ${d?'<button id="rd">넘겨주기 추가</button>':''}<div>${d?render(d.text):auto?'':'<p>아직 없는 문서입니다.</p>'}</div>${extra}`;
+    $('#ed').insertAdjacentHTML('afterend',` <a href="#h/${enc(title)}">역사</a>`+(personal(title)||me||!API_URL?'':` <a href="#r/${enc(title)}">편집 요청</a>`));
+    if(d?.locked) $('#ed').insertAdjacentHTML('beforebegin','<p>🔒 보호된 문서입니다.</p>');
+    if(d && me?.role && !personal(title)){
+      $('#ed').insertAdjacentHTML('afterend',` <button id="lock">${d.locked?'보호 해제':'보호'}</button>`);
+      $('#lock').onclick=async()=>{ try{ await api({action:'protect',token:me.token,title,locked:!d.locked}); d.locked=!d.locked; view(); }catch(e){ alert(e.message); } };
+    }
+    if(title!=='대문') $('#ed').insertAdjacentHTML('afterend',` <a href="#d/${enc(title)}">토론 (${new Set(posts.filter(p=>p.doc===title).map(p=>p.id)).size})</a>`);
+    $('#ed').onclick = () => canEdit(title) ? open('e',title) : me ? alert(personal(title)?'본인의 문서만 편집할 수 있어요.':'보호된 문서예요.') : open(personal(title)?'login':'r',title);
+    if(d) $('#rd').onclick = () => open('new',title);
+  }
+}
+$('#app').addEventListener('click', e=>{
+  const a = e.target.closest('[data-to]');
+  const x = e.target.closest('[data-anchor]');
+  if(x) pending = x.dataset.anchor;
+  document.getElementById('pop')?.remove();
+  if(a && a.dataset.to.startsWith('fn')){
+    e.preventDefault();
+    const note=document.getElementById(a.dataset.to); if(!note) return;
+    const pop=document.createElement('div'); pop.id='pop'; pop.innerHTML=note.innerHTML;
+    pop.style.top=(a.getBoundingClientRect().bottom+scrollY+4)+'px';
+    pop.querySelector('a')?.remove(); $('#app').append(pop); return;
+  }
+  if(a){ e.preventDefault(); document.getElementById(a.dataset.to)?.scrollIntoView(); return; }
+  const h = e.target.closest('[data-lv]');
+  if(h && !e.target.closest('a')) fold(h);
+});
+function fold(h){
+  const off = h.dataset.closed = h.dataset.closed ? '' : '1';
+  for(let n=h.nextElementSibling; n && !(n.dataset.lv && +n.dataset.lv<=+h.dataset.lv); n=n.nextElementSibling) n.classList.toggle('hide',!!off);
+}
+$('#q').onkeydown = e => {
+  const t = e.target.value.trim();
+  if(e.key!='Enter' || e.isComposing || !t) return;
+  e.target.value = ''; open('w',t);
+};
+const drawer = on => { $('#drawer').hidden = !on; $('#menu').setAttribute('aria-expanded',on); };
+$('#menu').onclick = () => drawer($('#drawer').hidden);
+$('#drawer').onclick = e => e.target.closest('a,#help') && drawer(false);
+const plain = () => document.body.classList.contains('plain');
+document.body.classList.toggle('plain', store.get('helpers')==='off');
+$('#help').onclick = () => $('#guide').showModal();
+$('#close').onclick = () => $('#guide').close();
+$('#syn').innerHTML = [
+  ['문단 제목','== 제목 ==\n=== 소제목 ===\n==# 접힌 문단 #=='],
+  ['글자 꾸미기',"'''굵게''' ''기울임''\n~~취소선~~ __밑줄__\n^^위첨자^^ ,,아래첨자,,"],
+  ['링크','[[문서]]\n[[문서|보이는 글]]\n[[https://주소|외부 링크]]'],
+  ['색상과 크기','{{{#red 빨간 글}}}\n{{{+2 큰 글}}} {{{-1 작은 글}}}'],
+  ['표','||<-2> 가로 합치기 ||\n||<bgcolor=#eee> 칸 || 칸 ||\n||<|2> 세로 합치기 || 칸 ||'],
+  ['목록과 인용',' * 점 목록\n 1. 번호 목록\n> 인용문'],
+  ['접기','{{{#!folding 펼치기\n내용\n}}}'],
+  ['각주와 목차','본문[* 각주 내용]\n[목차] [각주] [br]'],
+  ['이미지와 영상','[[파일:https://주소|width=300]]\n[youtube(영상ID)]'],
+  ['틀과 분류','[include(틀:이름, 값=내용)]\n[[분류:이름]]'],
+  ['넘겨주기','#redirect 문서명'],
+  ['표 꾸미기','|표 제목| 칸 ||\n||<tablewidth=100%><rowbgcolor=#333><rowcolor=#fff> 칸 ||\n||<colbgcolor=#eee> 칸 || 칸 ||'],
+  ['매크로','[ruby(글자, ruby=읽기)]\n[age(2000-01-01)] [dday(2027-01-01)]\n[anchor(이름)] [[#이름|이동]]\n[math(x^2)] [clearfix]'],
+  ['그라데이션 상자','{{{#!wiki style="background:linear-gradient(90deg,#43141a,#ef7793); color:#fff; padding:8px"\n내용\n}}}'],
+  ['그라데이션 표','||<bgcolor=linear-gradient(90deg,#43141a,#ef7793)><color=#fff> 칸 ||'],
+  ['HTML','{{{#!html <b>HTML</b>}}}'],
+  ['파일 등록',"'파일:이름.png' 문서를 만들고 본문에 이미지 주소만 입력"],
+  ['수평선과 주석','----\n## 보이지 않는 주석']
+].map(([n,c])=>`<tr><td>${n}</td><td>${esc(c)}</td></tr>`).join('');
+let pending = '';
+const math = () => window.katex && document.querySelectorAll('[data-tex]').forEach(n=>katex.render(n.dataset.tex,n,{throwOnError:false}));
+const view = () => { show(); document.querySelectorAll('[data-fold="1"]').forEach(fold); math(); if(pending){ document.getElementById(pending)?.scrollIntoView(); pending=''; } };
+// 저장한 대문이 없을 때 보여 주는 기본 대문
+const HOME = String.raw`||<tablewidth=100%><tablebordercolor=#43141a><bgcolor=#43141a><color=#fff> {{{+3 '''에빌리오스 위키'''}}}[br]mothy_악의P의 「에빌리오스 시리즈」를 함께 정리하는 위키 ||
+||<bgcolor=#43141a><color=#fff> 현재 [pagecount]개의 문서 ||
+
+== 환영합니다 ==
+[[에빌리오스 시리즈]]는 [[mothy_악의P]]가 VOCALOID 곡과 소설 등으로 그려 온 이야기로, [[7대 죄악]]을 둘러싼 여러 시대의 사건을 다룹니다.
+
+== 일곱 개의 대죄 ==
+||<tablewidth=100%><bgcolor=#231b2b><color=#fff> '''대죄''' ||<bgcolor=#231b2b><color=#fff> '''대표곡''' ||
+||<bgcolor=#3d5a99><color=#fff> '''색욕''' || [[베노마니아 공의 광기]] ||
+||<bgcolor=#a8501c><color=#fff> '''악식''' || [[악식녀 콘치타]] ||
+||<bgcolor=#9a7b00><color=#fff> '''오만''' || [[악의 딸]] ||
+||<bgcolor=#2f7d4f><color=#fff> '''질투''' || [[마루오자카의 재단사]] ||
+||<bgcolor=#6a3d99><color=#fff> '''나태''' || [[잠재우는 공주로부터의 선물]] ||
+||<bgcolor=#7a6a55><color=#fff> '''탐욕''' || [[악덕의 저지먼트]] ||
+||<bgcolor=#b3261e><color=#fff> '''분노''' || [[네메시스의 총구]] ||
+
+== 둘러보기 ==
+||<tablewidth=100%><width=33%><bgcolor=#43141a><color=#fff> '''인물''' ||<width=33%><bgcolor=#43141a><color=#fff> '''세계''' ||<bgcolor=#43141a><color=#fff> '''작품''' ||
+|| [[세트 트와이라이트]][br][[엘루카 치르크라시아]][br][[네메시스 스도우]] || [[레비안타 마도왕국]][br][[명계]][br][[대죄의 그릇]] || [[악의 이야기]][br][[원죄 이야기]][br][[Evil's Theater]] ||
+
+== 위키 이용 안내 ==
+ * 빨간 링크는 아직 없는 문서입니다. 로그인하면 작성할 수 있고, 비로그인 상태에서는 편집 요청을 보낼 수 있습니다.
+ * [[:분류:에빌리오스 시리즈/등장인물|등장인물 목록]]에서 인물 문서를 모아 볼 수 있습니다.
+ * '''개인정보는 어디에도 입력하지 마세요.'''
+`;
+load().then(async()=>{
+  docs['대문'] ||= {text:HOME, rev:0};
+  if(API_URL && me) try{ me.role=(await api({action:'me',token:me.token})).role; store.set('me',JSON.stringify(me)); }catch(e){}
+  onhashchange=view; view(); })
+  .catch(()=>$('#app').textContent='문서를 불러오지 못했습니다. API_URL과 Apps Script 배포 설정을 확인하세요.');
+</script>
+</body>
+</html>
