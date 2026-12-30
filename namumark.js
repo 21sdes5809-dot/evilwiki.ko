@@ -6,19 +6,6 @@ const size = v => /^\d+(\.\d+)?(px|%|em)?$/.test(v) ? (/\d$/.test(v) ? v+'px' : 
 const opts = a => Object.fromEntries(a.map(p=>p.split('=')).filter(p=>p[1]!==undefined).map(([k,...v])=>[k.trim(),v.join('=').trim()]));
 const VIDEO = {youtube:'https://www.youtube.com/embed/', nicovideo:'https://embed.nicovideo.jp/watch/', vimeo:'https://player.vimeo.com/video/', kakaotv:'https://tv.kakao.com/embed/player/cliplink/', navertv:'https://tv.naver.com/embed/'};
 
-const lum = c => { const h=c.length<6 ? [...c.slice(1)].map(x=>x+x) : c.slice(1).match(/../g);
-  const [r,g,b]=h.map(x=>{ const v=parseInt(x,16)/255; return v<=.03928 ? v/12.92 : ((v+.055)/1.055)**2.4; }); return .2126*r+.7152*g+.0722*b; };
-const contrast = (a,b) => (Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
-function readable(css){
-  const last = re => [...css.matchAll(re)].pop()?.[1];
-  const pair = v => v ? (v.match(/#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/gi) || []) : [];
-  const bg=pair(last(/(?:^|;)background:([^;]+)/g)), fg=pair(last(/(?:^|;)color:([^;]+)/g));
-  if(!bg.length) return '';
-  const out=[0,1].map(m=>{ const b=bg[m]||bg[0], f=fg[m]||fg[0]||['#231b2b','#e8e2ee'][m];
-    return contrast(b,f)>=2.3 ? f : lum(b)>.18 ? '#000' : '#fff'; });
-  const v=(n,light,dark)=>`--${n}:light-dark(${[0,1].map(m=>lum(bg[m]||bg[0])>.18?light:dark).join(',')});`;
-  return `color:light-dark(${out[0]},${out[1]});`+v('link','#4b1f73','#dcc0fa')+v('red','#8f1d16','#ffb4ab');
-}
 function render(src){
   const ctx = {stash:[], notes:[], shown:0, heads:[], cats:[], level:[]};
   const keep = h => '\u0001'+(ctx.stash.push(h)-1)+'\u0001';
@@ -45,17 +32,11 @@ function render(src){
     return out;
   }
   const sub = s => blocks(braces(s));
-  let cls_css='';
   function brace(b){
     let m;
     if(m=b.match(/^#!wiki([^\n]*)\n?([\s\S]*)$/)){
-      const st=m[1].match(/(?<!dark-)style=(["'])(.*?)\1/), dk=m[1].match(/dark-style=(["'])(.*?)\1/);
-      let cls='';
-      if(dk && safeStyle(dk[2])){ cls='d'+Math.random().toString(36).slice(2,8);
-        const rule=safeStyle(dk[2]).replace(/&quot;/g,"'").replace(/[{}<>]/g,'').split(';').filter(x=>x.includes(':')).map(x=>x+' !important').join(';');
-        cls_css=`<style>@media(prefers-color-scheme:dark){.${cls}{${rule}}}</style>`; }
-      const head=cls?cls_css:'';
-      return `${head}<div class="${cls}" style="${st?safeStyle(st[2]):''}">${sub(m[2])}</div>`;
+      const st=m[1].match(/(?<!dark-)style=(["'])(.*?)\1/);
+      return `<div style="${st?safeStyle(st[2]):''}">${sub(m[2])}</div>`;
     }
     if(m=b.match(/^#!folding([^\n]*)\n?([\s\S]*)$/)) return `<details><summary>${inline(m[1].trim()||'펼치기')}</summary>${sub(m[2])}</details>`;
     if(m=b.match(/^#!syntax\s+\S+\n([\s\S]*)$/)) return `<pre><code>${esc(m[1])}</code></pre>`;
@@ -68,7 +49,7 @@ function render(src){
     if(target.startsWith('파일:')){
       const name=target.slice(3), url=/^https:\/\//.test(name) ? name : (docs[target]?.text||'').trim();
       if(!/^https:\/\/\S+$/.test(url)) return `<a class="new" href="#w/${encodeURIComponent(target)}">${esc(target)}</a>`;
-      const o=opts((label||'').split('&')), al={left:'float:left',right:'float:right',center:'display:block;margin:auto'}[o.align]||'';
+      const o=opts((label||'').split(/[&|]/)), al={left:'float:left',right:'float:right',center:'display:block;margin:auto'}[o.align]||'';
       return `<img src="${esc(url)}" alt="${esc(name)}" style="${al};width:${size(o.width||'')};height:${size(o.height||'')};background:${color(o.bgcolor||'')}">`;
     }
     if(target.startsWith('분류:')){ const c=target.slice(3).replace(/#.*/,''); if(!ctx.cats.includes(c)) ctx.cats.push(c); return ''; }
@@ -84,6 +65,10 @@ function render(src){
     s=s.replace(/\[math\((.*?)\)\]|<math>(.*?)<\/math>/g, (_,a,b)=>keep(`<span data-tex="${esc(a??b)}">${esc(a??b)}</span>`));
     s=s.replace(/\\(.)/g, (_,c)=>keep(esc(c)));
     s=s.replace(/\[\[([^\[\]|]+)(?:\|((?:\[\[[^\]]*\]\]|[^\]])*))?\]\]/g, (_,t,l)=>keep(link(t,l)));
+    // 외부 링크: [https://example.com 표시 문구]
+    s=s.replace(/\[(https?:\/\/[^\s\]<>]+)(?:\s+([^\]]+))?\]/g, (_,url,label)=>keep(`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label ? esc(label) : esc(url)} ↗</a>`));
+    // 인라인 코드: `코드`
+    s=s.replace(/`([^`\n]+)`/g, (_,code)=>keep(`<code>${esc(code)}</code>`));
     s=s.replace(/\[\*([^\s\]]*)(?:\s((?:\[[^\[\]]*\]|[^\[\]])*))?\]/g, (_,name,body)=>{
       let f = name && ctx.notes.find(x=>x.name===name), ref='';
       if(!f){ const n=ctx.notes.length+1; f={n,name,label:esc(name||n),html:inline(body||'')}; ctx.notes.push(f); ref=`id="rf${f.n}"`; }
@@ -112,29 +97,26 @@ function render(src){
     return list.map(f=>`<div id="fn${f.n}"><a href="#" data-to="rf${f.n}">[${f.label}]</a> ${f.html}</div>`).join('');
   }
   function table(rows, caption){
-    let tcss='', wrap='', side=''; const cols={}, busy=[], keepCols={}; let keepAll=false;
+    let tcss='', wrap='', side=''; const cols={}, busy=[];
     const body=rows.map(r=>{
-      let span=1, at=0, rcss='', rowKeep=false;
+      let span=1, at=0, rcss='';
       const held=busy.map(n=>n>0); busy.forEach((n,i)=>{ if(n>0) busy[i]--; });
       const cells=r.trim().slice(2,-2).split('||').map(c=>{
         if(c===''){span++; return null}
-        let cs=span, rs=1, css='', m, al='', keepCell=false, keepCol=false; span=1;
+        let cs=span, rs=1, css='', m, al='', header=false; span=1;
         while(m=c.match(/^<([^<>]*)>/)){
           const o=m[1].trim().replace(/^table /,'table'); let k;
           if(k=o.match(/^-(\d+)$/)) cs=+k[1];
           else if(k=o.match(/^([\^v]?)\|(\d+)$/)){ rs=+k[2]; if(k[1]) css+=`vertical-align:${k[1]=='^'?'top':'bottom'};`; }
+          else if(k=o.match(/^colspan\s*=\s*(\d+)$/i)) cs=Math.max(1,+k[1]);
+          else if(k=o.match(/^rowspan\s*=\s*(\d+)$/i)) rs=Math.max(1,+k[1]);
+          else if(/^(th|header)$/i.test(o)) header=true;
           else if(o==':') al='center'; else if(o=='(') al='left'; else if(o==')') al='right';
           else if(o=='nopad') css+='padding:0;';
-          else if(/^keepall$/i.test(o)) keepCell=true;
-          else if(/^rowkeepall$/i.test(o)) rowKeep=true;
-          else if(/^colkeepall$/i.test(o)) keepCol=true;
-          else if(/^tablekeepall$/i.test(o)) keepAll=true;
-          else if(/^(table ?class|sortable|thead)\b/i.test(o)){}
-          else if(k=o.match(/^rowtextalign\s*=\s*(left|center|right)$/i)) rcss+=`text-align:${k[1]};`;
           else if(/^#\w+(,#\w+)?$/.test(o)) css+=`background:${color(o)};`;
-          else if(k=o.match(/^(table|row|col)?(bgcolor|color|width|height|align|bordercolor)\s*=\s*(.+)$/)){
+          else if(k=o.match(/^(table|row|col)?(bgcolor|color|width|height|align|bordercolor|borderwidth|borderstyle|bordercollapse|cellpadding|cellspacing)\s*=\s*(.+)$/)){
             const [,scope,p,v]=k;
-            const rule = p=='bgcolor' && /gradient\(/.test(v) ? `background:${safeStyle(v)};` : p=='bgcolor' ? `background:${color(v)};` : p=='color' ? `color:${color(v)};` : p=='bordercolor' ? `border:2px solid ${color(v)};` : p=='align' ? '' : `${p}:${size(v)};`;
+            const rule = p=='bgcolor' && /gradient\(/.test(v) ? `background:${safeStyle(v)};` : p=='bgcolor' ? `background:${color(v)};` : p=='color' ? `color:${color(v)};` : p=='bordercolor' ? `border:2px solid ${color(v)};` : p=='borderwidth' ? `border-width:${size(v)};` : p=='borderstyle' ? `border-style:${/^(none|solid|dashed|dotted|double)$/i.test(v)?v:'solid'};` : p=='bordercollapse' ? `border-collapse:${/^(collapse|separate)$/i.test(v)?v:'collapse'};` : p=='cellpadding' ? `padding:${size(v)};` : p=='cellspacing' ? `border-spacing:${size(v)};` : p=='align' ? '' : `${p}:${size(v)};`;
             if(scope=='table'){ if(p=='align'){ if(v=='center') wrap='margin:auto'; if(v=='right') side='right'; } else tcss+=rule; }
             else if(scope=='row') rcss+=rule; else if(scope=='col') cols[at]=(cols[at]||'')+rule; else css+=rule;
           } else break;
@@ -143,15 +125,13 @@ function render(src){
         al ||= /^ [\s\S]* $/.test(c) ? 'center' : c.startsWith(' ') ? 'right' : '';
         while(held[at]) at++;
         const own=(cols[at]||'')+css+(al?`text-align:${al};`:''); for(let k=at;k<at+cs && rs>1;k++) busy[k]=rs-1;
-        if(keepCol) keepCols[at]=1;
-        const keep_=keepCell||rowKeep||keepCols[at];
         at+=cs;
         const t=c.trim();
-        return {cs,rs,rcss,own:own+(keep_?'word-break:keep-all;':''),html: t.includes('\n') || /^(\* |>)/.test(t) ? blocks(t) : inline(t)};
+        return {cs,rs,own,header,html: t.includes('\n') || /^(\* |>)/.test(t) ? blocks(t) : inline(t)};
       }).filter(Boolean);
-      return `<tr style="${rcss}">${cells.map(c=>`<td colspan="${c.cs}" rowspan="${c.rs}" style="${c.own}${readable(tcss+c.rcss+c.own)}">${c.html}</td>`).join('')}</tr>`;
+      return `<tr style="${rcss}">${cells.map(c=>`<${c.header?'th':'td'} colspan="${c.cs}" rowspan="${c.rs}" style="${c.own}">${c.html}</${c.header?'th':'td'}>`).join('')}</tr>`;
     }).join('');
-    return `<div class="tw ${side}"><table style="${wrap};${tcss}${keepAll?'word-break:keep-all;':''}">${caption?`<caption>${inline(caption)}</caption>`:''}${body}</table></div>`;
+    return `<div class="tw ${side}"><table style="${wrap};${tcss}">${caption?`<caption>${inline(caption)}</caption>`:''}${body}</table></div>`;
   }
   const LIST=/^(\s+)(\*|[1aAiI]\.)(#\d+)?\s?(.*)$/;
   function blocks(s){
