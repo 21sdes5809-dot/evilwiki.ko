@@ -11,7 +11,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 'Noto Sans KR',sans-serif}
 header{background:var(--head);padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 header a{color:#fff;font:700 20px 'Gowun Batang',serif;margin-right:auto;text-decoration:none}
-.sins{height:5px;background:linear-gradient(90deg,#e8c02f 0 14.3%,#e47a1f 0 28.6%,#c52b2b 0 42.9%,#2f8f55 0 57.2%,#2866b8 0 71.5%,#7a3da8 0 85.8%,#777 0)}
+.sins{height:5px;background:linear-gradient(90deg,#7b3fb0 0.0% 14.3%,#c62828 14.3% 28.6%,#f2c500 28.6% 42.9%,#d6457f 42.9% 57.1%,#00838f 57.1% 71.4%,#1e5fbf 71.4% 85.7%,#2e7d32 85.7% 100.0%)}
 main{max-width:960px;margin:16px auto;padding:20px;background:var(--paper);border:1px solid var(--line);overflow-wrap:anywhere}
 h1,h2,h3,h4,h5,h6{font-family:'Gowun Batang',serif;line-height:1.4}
 h2,h3,h4,h5,h6{border-bottom:1px solid var(--line);cursor:pointer}
@@ -29,6 +29,7 @@ img,iframe{max-width:100%} .hide{display:none}
 @media(max-width:700px){.tw.right{float:none;margin-left:0}}
 body.plain .helper{display:none!important}
 #pop{position:absolute;left:5vw;right:5vw;max-width:520px;margin:auto;background:var(--paper);border:1px solid var(--link);border-radius:4px;padding:10px 14px;box-shadow:0 4px 16px #0005;z-index:5}
+.bar{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;margin-bottom:10px}
 .indent{margin-left:1.5em} caption{font-weight:700}
 header button{color:#fff;background:none;border-color:#ffffff55;cursor:pointer}
 #drawer{background:var(--paper);border-bottom:1px solid var(--line);padding:6px 16px}
@@ -93,7 +94,7 @@ async function api(body){
   if(!r.ok) throw new Error(r.error);
   return r;
 }
-const canEdit = t => !API_URL || !!me && (personal(t) ? personal(t)===me.name || me.role==='admin' : !docs[t]?.locked || !!me.role);
+const canEdit = t => !API_URL || !!me && (t==='대문' ? me.role==='admin' : personal(t) ? personal(t)===me.name || me.role==='admin' : !docs[t]?.locked || !!me.role);
 const needSheet = '<p>config.js에 스프레드시트(Apps Script) 주소를 넣어야 쓸 수 있어요.</p>';
 function loginPage(){
   const app=$('#app');
@@ -428,16 +429,22 @@ function show(){
     const auto = !d && autoCats().includes(title);
     const note = from ? `<p><a href="#e/${encodeURIComponent(from)}">${esc(from)}</a>에서 넘어옴</p>` : '';
     from='';
-    app.innerHTML = `<h1>${esc(title)}</h1>${note}<button id="ed">${d?'편집':auto?'분류 설명 추가':'새 문서 작성'}</button> ${d?'<button id="rd">넘겨주기 추가</button>':''}<div>${d?render(d.text):auto?'':'<p>아직 없는 문서입니다.</p>'}</div>${extra}`;
-    $('#ed').insertAdjacentHTML('afterend',` <a href="#h/${enc(title)}">역사</a>`+(personal(title)||me||!API_URL?'':` <a href="#r/${enc(title)}">편집 요청</a>`));
-    if(d?.locked) $('#ed').insertAdjacentHTML('beforebegin','<p>🔒 보호된 문서입니다.</p>');
-    if(d && me?.role && !personal(title)){
-      $('#ed').insertAdjacentHTML('afterend',` <button id="lock">${d.locked?'보호 해제':'보호'}</button>`);
-      $('#lock').onclick=async()=>{ try{ await api({action:'protect',token:me.token,title,locked:!d.locked}); d.locked=!d.locked; view(); }catch(e){ alert(e.message); } };
-    }
-    if(title!=='대문') $('#ed').insertAdjacentHTML('afterend',` <a href="#d/${enc(title)}">토론 (${new Set(posts.filter(p=>p.doc===title).map(p=>p.id)).size})</a>`);
-    $('#ed').onclick = () => canEdit(title) ? open('e',title) : me ? alert(personal(title)?'본인의 문서만 편집할 수 있어요.':'보호된 문서예요.') : open(personal(title)?'login':'r',title);
-    if(d) $('#rd').onclick = () => open('new',title);
+    const home = title==='대문', boss = !API_URL || me?.role==='admin';
+    const talks = new Set(posts.filter(p=>p.doc===title).map(p=>p.id)).size;
+    const bar = [
+      !home || boss ? `<button id="ed">${d?'편집':auto?'분류 설명 추가':'새 문서 작성'}</button>` : '',
+      '<button id="hi">역사</button>',
+      home ? '' : `<button id="tk">토론 (${talks})</button>`,
+      d ? '<button id="rd">넘겨주기 추가</button>' : '',
+      d && me?.role && !personal(title) && !home ? `<button id="lock">${d.locked?'보호 해제':'보호'}</button>` : ''
+    ].join('');
+    app.innerHTML = `<h1>${esc(title)}</h1>${note}<div class="bar">${bar}</div>${d?.locked?'<p>🔒 보호된 문서입니다.</p>':''}<div>${d?render(d.text):auto?'':'<p>아직 없는 문서입니다.</p>'}</div>${extra}`;
+    const on = (id,fn) => { const n=$('#'+id); if(n) n.onclick=fn; };
+    on('ed', () => canEdit(title) ? open('e',title) : me ? alert(personal(title)?'본인의 문서만 편집할 수 있어요.':'보호된 문서예요.') : open(personal(title)?'login':'r',title));
+    on('hi', () => open('h',title));
+    on('tk', () => open('d',title));
+    on('rd', () => open('new',title));
+    on('lock', async () => { try{ await api({action:'protect',token:me.token,title,locked:!d.locked}); d.locked=!d.locked; view(); }catch(e){ alert(e.message); } });
   }
 }
 $('#app').addEventListener('click', e=>{
@@ -504,13 +511,13 @@ const HOME = String.raw`||<tablewidth=100%><tablebordercolor=#43141a><bgcolor=#4
 
 == 일곱 개의 대죄 ==
 ||<tablewidth=100%><bgcolor=#231b2b><color=#fff> '''대죄''' ||<bgcolor=#231b2b><color=#fff> '''대표곡''' ||
-||<bgcolor=#3d5a99><color=#fff> '''색욕''' || [[베노마니아 공의 광기]] ||
-||<bgcolor=#a8501c><color=#fff> '''악식''' || [[악식녀 콘치타]] ||
-||<bgcolor=#9a7b00><color=#fff> '''오만''' || [[악의 딸]] ||
-||<bgcolor=#2f7d4f><color=#fff> '''질투''' || [[마루오자카의 재단사]] ||
-||<bgcolor=#6a3d99><color=#fff> '''나태''' || [[잠재우는 공주로부터의 선물]] ||
-||<bgcolor=#7a6a55><color=#fff> '''탐욕''' || [[악덕의 저지먼트]] ||
-||<bgcolor=#b3261e><color=#fff> '''분노''' || [[네메시스의 총구]] ||
+||<bgcolor=#7b3fb0><color=#fff> '''색욕''' || [[베노마니아 공의 광기]] ||
+||<bgcolor=#c62828><color=#fff> '''악식''' || [[악식녀 콘치타]] ||
+||<bgcolor=#f2c500><color=#000> '''오만''' || [[악의 딸]] ||
+||<bgcolor=#d6457f><color=#fff> '''질투''' || [[마루오자카의 재단사]] ||
+||<bgcolor=#00838f><color=#fff> '''나태''' || [[잠재우는 공주로부터의 선물]] ||
+||<bgcolor=#1e5fbf><color=#fff> '''탐욕''' || [[악덕의 저지먼트]] ||
+||<bgcolor=#2e7d32><color=#fff> '''분노''' || [[네메시스의 총구]] ||
 
 == 둘러보기 ==
 ||<tablewidth=100%><width=33%><bgcolor=#43141a><color=#fff> '''인물''' ||<width=33%><bgcolor=#43141a><color=#fff> '''세계''' ||<bgcolor=#43141a><color=#fff> '''작품''' ||
