@@ -96,26 +96,12 @@ function render(src){
     const list=ctx.notes.slice(ctx.shown); ctx.shown=ctx.notes.length;
     return list.map(f=>`<div id="fn${f.n}"><a href="#" data-to="rf${f.n}">[${f.label}]</a> ${f.html}</div>`).join('');
   }
-  // 표 안의 중첩된 {{{ ... }}} 블록을 보호하면서 최상위 ||만 구분자로 처리한다.
-  function splitTableCells(row){
-    const body=row.trim().replace(/^\|\|/, '').replace(/\|\|$/, '');
-    const cells=[]; let start=0, depth=0, i=0;
-    while(i<body.length){
-      if(body[i]==='\\'){ i+=2; continue; }
-      if(body.startsWith('{{{',i)){ depth++; i+=3; continue; }
-      if(body.startsWith('}}}',i)){ if(depth>0) depth--; i+=3; continue; }
-      if(depth===0 && body.startsWith('||',i)){ cells.push(body.slice(start,i)); i+=2; start=i; continue; }
-      i++;
-    }
-    cells.push(body.slice(start));
-    return cells;
-  }
   function table(rows, caption){
     let tcss='', wrap='', side=''; const cols={}, busy=[];
     const body=rows.map(r=>{
       let span=1, at=0, rcss='';
       const held=busy.map(n=>n>0); busy.forEach((n,i)=>{ if(n>0) busy[i]--; });
-      const cells=splitTableCells(r).map(c=>{
+      const cells=r.trim().slice(2,-2).split('||').map(c=>{
         if(c===''){span++; return null}
         let cs=span, rs=1, css='', m, al='', header=false; span=1;
         while(m=c.match(/^<([^<>]*)>/)){
@@ -162,20 +148,11 @@ function render(src){
         ctx.heads.push({num,html,depth:st.length-1});
         out+=`<${tag} id="s-${num}" data-fold="${m[2]?1:''}" data-lv="${lv}"><a href="#" data-to="toc">${num}.</a> ${html}</${tag}>`;
       } else if(l.startsWith('||')){
-        const rows=[]; let r='', braceDepth=0;
-        // 한 행 안의 위키/접기/중첩 표 블록은 braceDepth로 보호한다.
-        while(i<L.length){
-          const line=L[i];
-          r += (r ? '\n' : '') + line;
-          for(let j=0;j<line.length;){
-            if(line[j]==='\\'){ j+=2; continue; }
-            if(line.startsWith('{{{',j)){ braceDepth++; j+=3; continue; }
-            if(line.startsWith('}}}',j)){ if(braceDepth>0) braceDepth--; j+=3; continue; }
-            j++;
-          }
-          i++;
-          if(braceDepth===0 && line.trimEnd().endsWith('||')){ rows.push(r); r=''; if(i>=L.length || !L[i].startsWith('||')) break; }
-          else if(i>=L.length){ if(r.trim()) rows.push(r); r=''; break; }
+        const rows=[];
+        while(i<L.length && L[i].startsWith('||')){
+          let r=L[i];
+          while(!(r.trimEnd().endsWith('||') && r.trim().length>3) && i+1<L.length) r+='\n'+L[++i];
+          rows.push(r); i++;
         }
         i--; out+=table(rows,caption);
       } else if(l.startsWith('>')){
