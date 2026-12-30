@@ -30,6 +30,10 @@ img,iframe{max-width:100%} .hide{display:none}
 body.plain .helper{display:none!important}
 #pop{position:absolute;left:5vw;right:5vw;max-width:520px;margin:auto;background:var(--paper);border:1px solid var(--link);border-radius:4px;padding:10px 14px;box-shadow:0 4px 16px #0005;z-index:5}
 .bar{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;margin-bottom:10px}
+.tw table{max-width:100%}
+.tw.right table{max-width:min(360px,100%)}
+@media(max-width:700px){.tw table{font-size:13px} .tw td{padding:3px 6px;word-break:break-word} .tw.right table{width:100%!important;max-width:100%}}
+.tw iframe{width:min(640px,78vw);height:auto;aspect-ratio:16/9}
 .indent{margin-left:1.5em} caption{font-weight:700}
 header button{color:#fff;background:none;border-color:#ffffff55;cursor:pointer}
 #drawer{background:var(--paper);border-bottom:1px solid var(--line);padding:6px 16px}
@@ -195,7 +199,7 @@ const open = (mode,t) => location.hash = mode+'/'+encodeURIComponent(t);
 const TEMPLATES = {
 '인물 문서': String.raw`[include(틀:)]
 [include(틀:)]
-||<-2><table width=450><tablealign=right><tablebordercolor=#43141a><tablebgcolor=#fff,#191919><colbgcolor=#43141a><colcolor=#fff> '''에빌리오스 시리즈의 등장인물''' [br] {{{+1 '''{제목}'''}}}[br]'''일본어 표기 | 영어 표기''' ||
+||<-2><table width=360><tablealign=right><tablebordercolor=#43141a><tablebgcolor=#fff,#191919><colbgcolor=#43141a><colcolor=#fff> '''에빌리오스 시리즈의 등장인물''' [br] {{{+1 '''{제목}'''}}}[br]'''일본어 표기 | 영어 표기''' ||
 ||<-2><bgcolor=#ffffff><nopad> [[파일:{제목} 프로필.png|width=100%]] ||
 ||<width=25%> '''이명''' ||'''이명[br]일본어 | 영어''' ||
 || '''출생''' || ||
@@ -229,9 +233,9 @@ const TEMPLATES = {
 `,
 '악곡 문서': String.raw`[[분류:시리즈 분류]][[분류:오리지널 곡/연도]]
 [include(틀:)]
-||<table align=center><#fff,#000><tablebordercolor=#ef7793,#50545e><nopad> [[파일:{제목}.jpg|width=100%]] ||
+||<table align=center><#fff><tablebordercolor=#ef7793><nopad> [[파일:{제목}.jpg|width=100%]] ||
 
-||<-3><table align=right><bgcolor=#ef7793,#383b40><tablebgcolor=#fff,#2d2f34><tablebordercolor=#ef7793,#50545e><colbgcolor=#f7f2df,#1f2023><tablecolor=#373a3c,#ddd><color=#FFFFFF> '''{{{+2 원제}}}'''[br]{제목} ||
+||<-3><table align=right><bgcolor=#ef7793><tablebgcolor=#fff><tablebordercolor=#ef7793><colbgcolor=#f7f2df><tablecolor=#373a3c><color=#FFFFFF> '''{{{+2 원제}}}'''[br]{제목} ||
 || '''가수''' ||<-2> ||
 || '''작곡가''' ||<-2><|3> [[mothy_악의P]] ||
 || '''작사가''' ||
@@ -247,25 +251,25 @@ const TEMPLATES = {
 {제목}은(는) mothy_악의P의 노래이다.
 == 영상 ==
 ||<bgcolor=#ef7793> {{{#fff '''니코니코 동화'''}}} ||
-||<tablebordercolor=#ef7793,#50545e><tablealign=center> {{{#!wiki style="margin: -5px -10px"
+||<tablebordercolor=#ef7793><tablealign=center> {{{#!wiki style="margin: -5px -10px"
 [nicovideo(sm0, width=640, height=360)]}}} ||
 
 ||<bgcolor=#ef7793> {{{#fff '''Youtube'''}}} ||
-||<tablebordercolor=#ef7793,#50545e><tablealign=center> {{{#!wiki style="margin: -5px -10px"
+||<tablebordercolor=#ef7793><tablealign=center> {{{#!wiki style="margin: -5px -10px"
 [youtube(영상ID, width=640, height=360)]}}} ||
 
 == 앨범 수록 ==
-||<|2><tablebgcolor=#fff,#1f2023><nopad> [[파일:앨범.png|height=177]] ||<colbgcolor=#d3d3d3,#383b40> '''번역명''' || ||
+||<|2><tablebgcolor=#fff><nopad> [[파일:앨범.png|height=177]] ||<colbgcolor=#d3d3d3> '''번역명''' || ||
 || '''원제''' || ||
 
 == 가사 ==
-||<bgcolor=#ef7793><tablebgcolor=#f7f2df><tablecolor=#000000,#878787><color=#fff><tablealign=center> 일본어 가사 ||
+||<bgcolor=#ef7793><tablebgcolor=#f7f2df><tablecolor=#000000><color=#fff><tablealign=center> 일본어 가사 ||
 || 발음 ||
 || 번역 ||
 ||<bgcolor=#46505F><color=#fff> ''일본어 (대사·상품명)'' ||
 ||<bgcolor=#E3E3E3> ''번역'' ||
-||<bgcolor=#ffffff,#000000> [[https://|번역 출처 - 작성자]] ||
-||<bgcolor=#ffffff,#000000> [[https://|원어 출처]] ||
+||<bgcolor=#ffffff> [[https://|번역 출처 - 작성자]] ||
+||<bgcolor=#ffffff> [[https://|원어 출처]] ||
 
 == 여담 ==
  * 
@@ -274,7 +278,31 @@ const TEMPLATES = {
 const fill = (name,title) => TEMPLATES[name].split('{제목}').join(title);
 const tplOptions = first => `<option value="">${first}</option>`+Object.keys(TEMPLATES).map(n=>`<option>${n}</option>`).join('');
 // 프로필 대표 색: 첫 tablebordercolor 값을 기준으로 문서 전체에서 바꿈
-const themeOf = text => text.match(/tablebordercolor=(#[0-9a-f]{6}|#[0-9a-f]{3})/i)?.[1];
+const themeOf = text => (text.match(/tablebordercolor=(#[0-9a-f]{6}|#[0-9a-f]{3})/i) || text.match(/bgcolor=(#[0-9a-f]{6}|#[0-9a-f]{3})/i))?.[1];
+// 색을 바꿀 범위: 악곡 문서는 '가사' 문단만, 인물 문서는 전체, 그 밖의 문서는 없음
+function colorRange(text){
+  const m=text.match(/^(={1,6})#?\s*가사\s*#?\1[ \t]*$/m);
+  if(m){
+    const from=m.index, rest=text.slice(from+m[0].length);
+    const next=rest.search(new RegExp('^={1,'+m[1].length+'}#?\\s','m'));
+    return [from, next<0 ? text.length : from+m[0].length+next];
+  }
+  return /작중 ?행적|등장인물/.test(text) ? [0,text.length] : null;
+}
+// 가사 문단 안의 대사(''기울임'' 줄, 대사 전용 배경색)는 색을 바꾸지 않음
+const isTalk = line => /(^|[^'])''(?!')|bgcolor=#(46505f|e3e3e3)/i.test(line);
+const isSong = text => /^(={1,6})#?\s*가사\s*#?\1[ \t]*$/m.test(text);
+const themeIn = text => { const r=colorRange(text); if(!r) return undefined;
+  const part=text.slice(...r); return themeOf(isSong(text) ? part.split('\n').filter(l=>!isTalk(l)).join('\n') : part); };
+function recolorDoc(text,next){
+  const r=colorRange(text); if(!r) return null;
+  const lines=text.slice(...r).split('\n'), skip=isSong(text);
+  const picked=lines.map((l,i)=>i).filter(i=>!(skip && isTalk(lines[i])));
+  const done=recolor(picked.map(i=>lines[i]).join('\n'),next);
+  if(done===null) return null;
+  done.split('\n').forEach((l,k)=>lines[picked[k]]=l);
+  return text.slice(0,r[0])+lines.join('\n')+text.slice(r[1]);
+}
 const toRgb = h => (h.length<6 ? [...h.slice(1)].map(x=>x+x) : h.slice(1).match(/../g)).map(x=>parseInt(x,16));
 function toHsl(c){
   const [r,g,b]=toRgb(c).map(v=>v/255), M=Math.max(r,g,b), m=Math.min(r,g,b), d=M-m, l=(M+m)/2;
@@ -299,7 +327,7 @@ function recolor(text,next){
     .replace(/((?:bgcolor|bordercolor)\s*=\s*|<(?=#)|background(?:-color)?\s*:\s*|border(?:-\w+)*\s*:[^;"#\n]*)(#[0-9a-f]+(?:\s*,\s*#[0-9a-f]+)?)/gi, (_,p,v)=>p+swap(v))
     .replace(/gradient\((?:[^()]|\([^()]*\))*\)/gi, swap)
     .split('\n').map(line=>{
-      const [r,g,b]=toRgb(line.match(/bgcolor\s*=\s*(#[0-9a-f]{6}|#[0-9a-f]{3})/i)?.[1] || next);
+      const [r,g,b]=toRgb((line.match(/<bgcolor\s*=\s*(#[0-9a-f]{6}|#[0-9a-f]{3})/i) || line.match(/colbgcolor\s*=\s*(#[0-9a-f]{6}|#[0-9a-f]{3})/i) || line.match(/bgcolor\s*=\s*(#[0-9a-f]{6}|#[0-9a-f]{3})/i))?.[1] || next);
       const ink = r*.299+g*.587+b*.114 > 150 ? '#000' : '#fff';
       return line.replace(/(colcolor=|<color=|\{\{\{)#(?:ffffff|fff|000000|000)(?![0-9a-f,])/gi,(_,p)=>p+ink);
     }).join('\n');
@@ -383,14 +411,14 @@ function show(){
       <p><input id="pw" type="hidden" ${personal(title)||me?.role?'hidden':''}> <button id="pv">미리보기</button> <button id="sv">저장</button> <span id="msg" role="status">${draft!==null?'임시저장본을 불러왔습니다.':''}</span></p><div id="out"></div>`;
     $('#src').value = draft ?? d?.text ?? (preset?.title===title ? preset.text : plain() ? '' : '[목차]\n\n== 개요 ==\n');
     $('#src').oninput = e => store.set(key,e.target.value);
-    const syncColor = () => { let c=themeOf($('#src').value)||'#43141a'; if(c.length==4) c='#'+[...c.slice(1)].map(x=>x+x).join(''); $('#clr').value=c; showRgb(c); };
+    const syncColor = () => { let c=themeIn($('#src').value)||'#43141a'; if(c.length==4) c='#'+[...c.slice(1)].map(x=>x+x).join(''); $('#clr').value=c; showRgb(c); };
     const showRgb = c => $('#hex').value=c;
     let origin = '', last = null;
     const apply = next => {
       // 색을 연달아 바꿔도 처음 색 구성을 기준으로 계산
       if($('#src').value!==last) origin=$('#src').value;
-      const t=recolor(origin,next);
-      if(t===null) return $('#msg').textContent='색을 바꿀 프로필 표(tablebordercolor)가 없어요. 양식을 먼저 불러오세요.';
+      const t=recolorDoc(origin,next);
+      if(t===null) return $('#msg').textContent='색은 인물 문서 전체와 악곡 문서의 가사 문단에서만 바꿀 수 있어요.';
       last=t;
       $('#src').value=t; store.set(key,t); $('#clr').value=next; showRgb(next);
       $('#msg').textContent='색을 바꿨어요. 미리보기로 확인하세요. (v6)';
@@ -495,6 +523,7 @@ $('#syn').innerHTML = [
   ['매크로','[ruby(글자, ruby=읽기)]\n[age(2000-01-01)] [dday(2027-01-01)]\n[anchor(이름)] [[#이름|이동]]\n[math(x^2)] [clearfix]'],
   ['그라데이션 상자','{{{#!wiki style="background:linear-gradient(90deg,#43141a,#ef7793); color:#fff; padding:8px"\n내용\n}}}'],
   ['그라데이션 표','||<bgcolor=linear-gradient(90deg,#43141a,#ef7793)><color=#fff> 칸 ||'],
+  ['줄바꿈','||<keepall> 칸 ||<rowkeepall> 행 ||\n||<colkeepall> 열 || 칸 ||\n{{{#!wiki style="word-break: keep-all"\n내용\n}}}'],
   ['HTML','{{{#!html <b>HTML</b>}}}'],
   ['파일 등록',"'파일:이름.png' 문서를 만들고 본문에 이미지 주소만 입력"],
   ['수평선과 주석','----\n## 보이지 않는 주석']
