@@ -111,34 +111,7 @@ function render(src){
     return cells;
   }
   function table(rows, caption){
-    let tcss='border-collapse:collapse;', wrap='', side='', keepAll=false;
-    const cols={}, busy=[];
-    // 첫 셀 앞쪽의 표 전역 옵션은 셀 내용이 아니라 table 속성으로 처리한다.
-    if(rows.length){
-      rows[0]=rows[0].replace(/^(\s*\|\|)(<table(?:align|width|height|bgcolor|color|bordercolor|borderwidth|borderstyle|bordercollapse|cellpadding|cellspacing)\s*=\s*[^<>]+>|<keepall>)+/i,(prefix)=>{
-        const tags=prefix.slice(prefix.indexOf('||')+2).match(/<[^<>]+>/g)||[];
-        for(const tag of tags){
-          const m=tag.slice(1,-1).trim().match(/^(table)?(align|width|height|bgcolor|color|bordercolor|borderwidth|borderstyle|bordercollapse|cellpadding|cellspacing)\s*=\s*(.+)$/i);
-          if(/^keepall$/i.test(tag.slice(1,-1).trim())){ keepAll=true; continue; }
-          if(!m) continue;
-          const [,scope,prop,value]=m, v=value.trim();
-          if(prop==='align'){
-            if(v==='center') wrap='margin-left:auto;margin-right:auto;';
-            else if(v==='right') side='right';
-            else if(v==='left') wrap='margin-left:0;margin-right:auto;';
-          } else if(prop==='bgcolor') tcss+=/gradient\(/i.test(v)?`background:${safeStyle(v)};`:`background:${color(v)};`;
-          else if(prop==='color') tcss+=`color:${color(v)};`;
-          else if(prop==='bordercolor') tcss+=`--wiki-border-color:${color(v)};`;
-          else if(prop==='borderwidth') tcss+=`border-width:${size(v)};`;
-          else if(prop==='borderstyle') tcss+=`border-style:${/^(none|solid|dashed|dotted|double)$/i.test(v)?v:'solid'};`;
-          else if(prop==='bordercollapse') tcss+=`border-collapse:${/^(collapse|separate)$/i.test(v)?v:'collapse'};`;
-          else if(prop==='cellpadding') tcss+=`--wiki-cell-padding:${size(v)};`;
-          else if(prop==='cellspacing') tcss+=`border-spacing:${size(v)};`;
-          else tcss+=`${prop}:${size(v)};`;
-        }
-        return '||';
-      });
-    }
+    let tcss='', wrap='', side=''; const cols={}, busy=[];
     const body=rows.map(r=>{
       let span=1, at=0, rcss='';
       const held=busy.map(n=>n>0); busy.forEach((n,i)=>{ if(n>0) busy[i]--; });
@@ -154,11 +127,10 @@ function render(src){
           else if(/^(th|header)$/i.test(o)) header=true;
           else if(o==':') al='center'; else if(o=='(') al='left'; else if(o==')') al='right';
           else if(o=='nopad') css+='padding:0;';
-          else if(/^keepall$/i.test(o)) keepAll=true;
           else if(/^#\w+(,#\w+)?$/.test(o)) css+=`background:${color(o)};`;
           else if(k=o.match(/^(table|row|col)?(bgcolor|color|width|height|align|bordercolor|borderwidth|borderstyle|bordercollapse|cellpadding|cellspacing)\s*=\s*(.+)$/)){
             const [,scope,p,v]=k;
-            const rule = p=='bgcolor' && /gradient\(/.test(v) ? `background:${safeStyle(v)};` : p=='bgcolor' ? `background:${color(v)};` : p=='color' ? `color:${color(v)};` : p=='bordercolor' ? `--wiki-border-color:${color(v)};` : p=='borderwidth' ? `border-width:${size(v)};` : p=='borderstyle' ? `border-style:${/^(none|solid|dashed|dotted|double)$/i.test(v)?v:'solid'};` : p=='bordercollapse' ? `border-collapse:${/^(collapse|separate)$/i.test(v)?v:'collapse'};` : p=='cellpadding' ? `padding:${size(v)};` : p=='cellspacing' ? `border-spacing:${size(v)};` : p=='align' ? '' : `${p}:${size(v)};`;
+            const rule = p=='bgcolor' && /gradient\(/.test(v) ? `background:${safeStyle(v)};` : p=='bgcolor' ? `background:${color(v)};` : p=='color' ? `color:${color(v)};` : p=='bordercolor' ? `border:2px solid ${color(v)};` : p=='borderwidth' ? `border-width:${size(v)};` : p=='borderstyle' ? `border-style:${/^(none|solid|dashed|dotted|double)$/i.test(v)?v:'solid'};` : p=='bordercollapse' ? `border-collapse:${/^(collapse|separate)$/i.test(v)?v:'collapse'};` : p=='cellpadding' ? `padding:${size(v)};` : p=='cellspacing' ? `border-spacing:${size(v)};` : p=='align' ? '' : `${p}:${size(v)};`;
             if(scope=='table'){ if(p=='align'){ if(v=='center') wrap='margin:auto'; if(v=='right') side='right'; } else tcss+=rule; }
             else if(scope=='row') rcss+=rule; else if(scope=='col') cols[at]=(cols[at]||'')+rule; else css+=rule;
           } else break;
@@ -173,8 +145,7 @@ function render(src){
       }).filter(Boolean);
       return `<tr style="${rcss}">${cells.map(c=>`<${c.header?'th':'td'} colspan="${c.cs}" rowspan="${c.rs}" style="${c.own}">${c.html}</${c.header?'th':'td'}>`).join('')}</tr>`;
     }).join('');
-    const cellCss=`.tw table{border-spacing:0}.tw td,.tw th{padding:var(--wiki-cell-padding,0.35em 0.55em);vertical-align:middle;border:1px solid var(--wiki-border-color,currentColor)}`;
-    return `<div class="tw ${side}${keepAll?' keepall':''}" style="${wrap}"><style>${cellCss}</style><table style="${tcss}${keepAll?'white-space:nowrap;':''}">${caption?`<caption>${inline(caption)}</caption>`:''}${body}</table></div>`;
+    return `<div class="tw ${side}"><table style="${wrap};${tcss}">${caption?`<caption>${inline(caption)}</caption>`:''}${body}</table></div>`;
   }
   const LIST=/^(\s+)(\*|[1aAiI]\.)(#\d+)?\s?(.*)$/;
   function blocks(s){
