@@ -34,12 +34,6 @@ body.plain .helper{display:none!important}
 .tw.right table{max-width:min(360px,100%)}
 @media(max-width:700px){.tw table{font-size:13px} .tw td{padding:3px 6px;word-break:break-word} .tw.right table{width:100%!important;max-width:100%}}
 .tw iframe{width:min(640px,78vw);height:auto;aspect-ratio:16/9}
-#app div,#app details,#app table{box-sizing:border-box;max-width:100%}
-.tw table{max-width:100%!important}
-@media(max-width:700px){main{padding:12px;margin:8px 0} #app div,#app details,#app table{min-width:0!important} #app td{min-width:0!important;overflow-wrap:anywhere} #app span{max-width:100%}}
-[style*="inline-block"],[style*="inline-table"],details{max-width:100%;box-sizing:border-box}
-.tw{max-width:100%;min-width:0}
-.tw td{overflow-wrap:anywhere}
 .indent{margin-left:1.5em} caption{font-weight:700}
 header button{color:#fff;background:none;border-color:#ffffff55;cursor:pointer}
 #drawer{background:var(--paper);border-bottom:1px solid var(--line);padding:6px 16px}
@@ -444,7 +438,7 @@ function show(){
       $('#undo').onclick=()=>{ $('#src').value=before; store.set(key,before); $('#msg').textContent='되돌렸습니다.'; syncColor(); };
       $('#src').value=t; store.set(key,t); syncColor();
     };
-    $('#pv').onclick = () => { $('#out').innerHTML = render($('#src').value); math(); fit(); };
+    $('#pv').onclick = () => { $('#out').innerHTML = render($('#src').value); math(); };
     $('#sv').onclick = async e => {
       e.target.disabled = true; $('#msg').textContent='저장 중…';
       try{
@@ -535,19 +529,8 @@ $('#syn').innerHTML = [
   ['수평선과 주석','----\n## 보이지 않는 주석']
 ].map(([n,c])=>`<tr><td>${n}</td><td>${esc(c)}</td></tr>`).join('');
 let pending = '';
-// CSS로도 화면보다 넓은 표는 폭에 맞게 축소
-function fit(){
-  document.querySelectorAll('#app .tw').forEach(box=>{
-    const t=box.querySelector(':scope > table'); if(!t) return;
-    t.style.zoom='';
-    const room=box.parentElement.clientWidth, need=t.scrollWidth;
-    if(room && need>room+1) t.style.zoom=room/need;
-  });
-}
-addEventListener('resize',fit);
-document.addEventListener('toggle',fit,true);
 const math = () => window.katex && document.querySelectorAll('[data-tex]').forEach(n=>katex.render(n.dataset.tex,n,{throwOnError:false}));
-const view = () => { show(); document.querySelectorAll('[data-fold="1"]').forEach(fold); math(); fit(); if(pending){ document.getElementById(pending)?.scrollIntoView(); pending=''; } };
+const view = () => { show(); document.querySelectorAll('[data-fold="1"]').forEach(fold); math(); if(pending){ document.getElementById(pending)?.scrollIntoView(); pending=''; } };
 // 저장한 대문이 없을 때 보여 주는 기본 대문
 const HOME = String.raw`||<tablewidth=100%><tablebordercolor=#43141a><bgcolor=#43141a><color=#fff> {{{+3 '''에빌리오스 위키'''}}}[br]mothy_악의P의 「에빌리오스 시리즈」를 함께 정리하는 위키 ||
 ||<bgcolor=#43141a><color=#fff> 현재 [pagecount]개의 문서 ||
