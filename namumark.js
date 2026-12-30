@@ -49,7 +49,7 @@ function render(src){
     if(target.startsWith('파일:')){
       const name=target.slice(3), url=/^https:\/\//.test(name) ? name : (docs[target]?.text||'').trim();
       if(!/^https:\/\/\S+$/.test(url)) return `<a class="new" href="#w/${encodeURIComponent(target)}">${esc(target)}</a>`;
-      const o=opts((label||'').split('&')), al={left:'float:left',right:'float:right',center:'display:block;margin:auto'}[o.align]||'';
+      const o=opts((label||'').split(/[&|]/)), al={left:'float:left',right:'float:right',center:'display:block;margin:auto'}[o.align]||'';
       return `<img src="${esc(url)}" alt="${esc(name)}" style="${al};width:${size(o.width||'')};height:${size(o.height||'')};background:${color(o.bgcolor||'')}">`;
     }
     if(target.startsWith('분류:')){ const c=target.slice(3).replace(/#.*/,''); if(!ctx.cats.includes(c)) ctx.cats.push(c); return ''; }
@@ -65,6 +65,10 @@ function render(src){
     s=s.replace(/\[math\((.*?)\)\]|<math>(.*?)<\/math>/g, (_,a,b)=>keep(`<span data-tex="${esc(a??b)}">${esc(a??b)}</span>`));
     s=s.replace(/\\(.)/g, (_,c)=>keep(esc(c)));
     s=s.replace(/\[\[([^\[\]|]+)(?:\|((?:\[\[[^\]]*\]\]|[^\]])*))?\]\]/g, (_,t,l)=>keep(link(t,l)));
+    // 외부 링크: [https://example.com 표시 문구]
+    s=s.replace(/\[(https?:\/\/[^\s\]<>]+)(?:\s+([^\]]+))?\]/g, (_,url,label)=>keep(`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label ? esc(label) : esc(url)} ↗</a>`));
+    // 인라인 코드: `코드`
+    s=s.replace(/`([^`\n]+)`/g, (_,code)=>keep(`<code>${esc(code)}</code>`));
     s=s.replace(/\[\*([^\s\]]*)(?:\s((?:\[[^\[\]]*\]|[^\[\]])*))?\]/g, (_,name,body)=>{
       let f = name && ctx.notes.find(x=>x.name===name), ref='';
       if(!f){ const n=ctx.notes.length+1; f={n,name,label:esc(name||n),html:inline(body||'')}; ctx.notes.push(f); ref=`id="rf${f.n}"`; }
@@ -99,17 +103,20 @@ function render(src){
       const held=busy.map(n=>n>0); busy.forEach((n,i)=>{ if(n>0) busy[i]--; });
       const cells=r.trim().slice(2,-2).split('||').map(c=>{
         if(c===''){span++; return null}
-        let cs=span, rs=1, css='', m, al=''; span=1;
+        let cs=span, rs=1, css='', m, al='', header=false; span=1;
         while(m=c.match(/^<([^<>]*)>/)){
           const o=m[1].trim().replace(/^table /,'table'); let k;
           if(k=o.match(/^-(\d+)$/)) cs=+k[1];
           else if(k=o.match(/^([\^v]?)\|(\d+)$/)){ rs=+k[2]; if(k[1]) css+=`vertical-align:${k[1]=='^'?'top':'bottom'};`; }
+          else if(k=o.match(/^colspan\s*=\s*(\d+)$/i)) cs=Math.max(1,+k[1]);
+          else if(k=o.match(/^rowspan\s*=\s*(\d+)$/i)) rs=Math.max(1,+k[1]);
+          else if(/^(th|header)$/i.test(o)) header=true;
           else if(o==':') al='center'; else if(o=='(') al='left'; else if(o==')') al='right';
           else if(o=='nopad') css+='padding:0;';
           else if(/^#\w+(,#\w+)?$/.test(o)) css+=`background:${color(o)};`;
-          else if(k=o.match(/^(table|row|col)?(bgcolor|color|width|height|align|bordercolor)\s*=\s*(.+)$/)){
+          else if(k=o.match(/^(table|row|col)?(bgcolor|color|width|height|align|bordercolor|borderwidth|borderstyle|bordercollapse|cellpadding|cellspacing)\s*=\s*(.+)$/)){
             const [,scope,p,v]=k;
-            const rule = p=='bgcolor' && /gradient\(/.test(v) ? `background:${safeStyle(v)};` : p=='bgcolor' ? `background:${color(v)};` : p=='color' ? `color:${color(v)};` : p=='bordercolor' ? `border:2px solid ${color(v)};` : p=='align' ? '' : `${p}:${size(v)};`;
+            const rule = p=='bgcolor' && /gradient\(/.test(v) ? `background:${safeStyle(v)};` : p=='bgcolor' ? `background:${color(v)};` : p=='color' ? `color:${color(v)};` : p=='bordercolor' ? `border:2px solid ${color(v)};` : p=='borderwidth' ? `border-width:${size(v)};` : p=='borderstyle' ? `border-style:${/^(none|solid|dashed|dotted|double)$/i.test(v)?v:'solid'};` : p=='bordercollapse' ? `border-collapse:${/^(collapse|separate)$/i.test(v)?v:'collapse'};` : p=='cellpadding' ? `padding:${size(v)};` : p=='cellspacing' ? `border-spacing:${size(v)};` : p=='align' ? '' : `${p}:${size(v)};`;
             if(scope=='table'){ if(p=='align'){ if(v=='center') wrap='margin:auto'; if(v=='right') side='right'; } else tcss+=rule; }
             else if(scope=='row') rcss+=rule; else if(scope=='col') cols[at]=(cols[at]||'')+rule; else css+=rule;
           } else break;
@@ -120,9 +127,9 @@ function render(src){
         const own=(cols[at]||'')+css+(al?`text-align:${al};`:''); for(let k=at;k<at+cs && rs>1;k++) busy[k]=rs-1;
         at+=cs;
         const t=c.trim();
-        return {cs,rs,own,html: t.includes('\n') || /^(\* |>)/.test(t) ? blocks(t) : inline(t)};
+        return {cs,rs,own,header,html: t.includes('\n') || /^(\* |>)/.test(t) ? blocks(t) : inline(t)};
       }).filter(Boolean);
-      return `<tr style="${rcss}">${cells.map(c=>`<td colspan="${c.cs}" rowspan="${c.rs}" style="${c.own}">${c.html}</td>`).join('')}</tr>`;
+      return `<tr style="${rcss}">${cells.map(c=>`<${c.header?'th':'td'} colspan="${c.cs}" rowspan="${c.rs}" style="${c.own}">${c.html}</${c.header?'th':'td'}>`).join('')}</tr>`;
     }).join('');
     return `<div class="tw ${side}"><table style="${wrap};${tcss}">${caption?`<caption>${inline(caption)}</caption>`:''}${body}</table></div>`;
   }
