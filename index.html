@@ -6,13 +6,12 @@
 <title>에빌리오스 위키</title>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eeecf1;--paper:#fff;--ink:#231b2b;--line:#cdc6d6;--head:#2b1638;--link:#5b2a86;--red:#b3261e;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#17121d;--paper:#211a29;--ink:#e8e2ee;--line:#463a52;--head:#35184a;--link:#c9a2f0;--red:#ff8a80}}
+:root{color-scheme:light dark;--bg:light-dark(#eeecf1,#17121d);--paper:light-dark(#fff,#211a29);--ink:light-dark(#231b2b,#e8e2ee);--line:light-dark(#cdc6d6,#463a52);--head:light-dark(#2b1638,#35184a);--link:light-dark(#5b2a86,#c9a2f0);--red:light-dark(#b3261e,#ff8a80)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 'Noto Sans KR',sans-serif}
 header{background:var(--head);padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 header a{color:#fff;font:700 20px 'Gowun Batang',serif;margin-right:auto;text-decoration:none}
 .sins{height:5px;background:linear-gradient(90deg,#7b3fb0 0.0% 14.3%,#c62828 14.3% 28.6%,#f2c500 28.6% 42.9%,#d6457f 42.9% 57.1%,#00838f 57.1% 71.4%,#1e5fbf 71.4% 85.7%,#2e7d32 85.7% 100.0%)}
-main{max-width:960px;margin:16px auto;padding:20px;background:var(--paper);border:1px solid var(--line);overflow-wrap:anywhere}
+main{margin:0;padding:16px;background:var(--paper);min-height:100vh;box-sizing:border-box;overflow-wrap:anywhere}
 h1,h2,h3,h4,h5,h6{font-family:'Gowun Batang',serif;line-height:1.4}
 h2,h3,h4,h5,h6{border-bottom:1px solid var(--line);cursor:pointer}
 a{color:var(--link)} a.new{color:var(--red)}
@@ -47,6 +46,7 @@ dialog::backdrop{background:#0008} #close{float:right} #syn td{white-space:pre-w
 <header>
 <button id="menu" aria-label="메뉴" aria-expanded="false">☰</button>
 <a id="home" href="#w/대문">에빌리오스 위키</a>
+<button id="tools" aria-label="도구">🧰</button><button id="user" aria-label="사용자 메뉴">👤</button>
 <input id="q" type="search" placeholder="문서 검색 또는 새 제목" aria-label="문서 검색">
 </header>
 <nav id="drawer" hidden><a href="#w/대문">대문</a><a href="#all">문서 목록</a><button id="help">문법 도움말</button><a href="#d">토론</a><a href="#rq">편집 요청 목록</a><a href="#login">로그인 / 내 계정</a>
@@ -516,7 +516,7 @@ $('#syn').innerHTML = [
   ['목록과 인용',' * 점 목록\n 1. 번호 목록\n> 인용문'],
   ['접기','{{{#!folding 펼치기\n내용\n}}}'],
   ['각주와 목차','본문[* 각주 내용]\n[목차] [각주] [br]'],
-  ['이미지와 영상','[[파일:https://주소|width=300]]\n[youtube(영상ID)]'],
+  ['이미지와 영상','[[파일:이름.png|width=300]]\n[youtube(영상ID)]'],
   ['틀과 분류','[include(틀:이름, 값=내용)]\n[[분류:이름]]'],
   ['넘겨주기','#redirect 문서명'],
   ['표 꾸미기','|표 제목| 칸 ||\n||<tablewidth=100%><rowbgcolor=#333><rowcolor=#fff> 칸 ||\n||<colbgcolor=#eee> 칸 || 칸 ||'],
@@ -525,12 +525,77 @@ $('#syn').innerHTML = [
   ['그라데이션 표','||<bgcolor=linear-gradient(90deg,#43141a,#ef7793)><color=#fff> 칸 ||'],
   ['줄바꿈','||<keepall> 칸 ||<rowkeepall> 행 ||\n||<colkeepall> 열 || 칸 ||\n{{{#!wiki style="word-break: keep-all"\n내용\n}}}'],
   ['HTML','{{{#!html <b>HTML</b>}}}'],
-  ['파일 등록',"'파일:이름.png' 문서를 만들고 본문에 이미지 주소만 입력"],
   ['수평선과 주석','----\n## 보이지 않는 주석']
 ].map(([n,c])=>`<tr><td>${n}</td><td>${esc(c)}</td></tr>`).join('');
 let pending = '';
 const math = () => window.katex && document.querySelectorAll('[data-tex]').forEach(n=>katex.render(n.dataset.tex,n,{throwOnError:false}));
 const view = () => { show(); document.querySelectorAll('[data-fold="1"]').forEach(fold); math(); if(pending){ document.getElementById(pending)?.scrollIntoView(); pending=''; } };
+/* ───── 도구 · 사용자 메뉴 ───── */
+const applyPrefs = () => { document.documentElement.style.colorScheme = store.get('theme') || 'light dark'; document.body.style.fontSize = store.get('font') || ''; };
+applyPrefs();
+const a_ = (h,t) => `<a href="#${h}">${t}</a>`;
+function popup(html){ const n=$('#drawer'); n.innerHTML=html; n.hidden=false; }
+const mainMenu = $('#drawer').innerHTML;
+$('#menu').onclick = () => $('#drawer').hidden ? popup(mainMenu) : drawer(false);
+$('#tools').onclick = () => popup([['upload','파일 올리기'],['need','작성이 필요한 문서'],['orphan','고립된 문서'],['ocat','고립된 분류'],['nocat','분류가 되지 않은 문서'],['old','편집된 지 오래된 문서'],['short','내용이 짧은 문서'],['long','내용이 긴 문서'],['blocks','차단 내역'],['random','RandomPage']].map(x=>a_(...x)).join(''));
+$('#user').onclick = () => popup((me ? `<b>${esc(me.name)}</b>` : '') + a_('settings','설정') + '<button id="dark">어두운/밝은 화면 전환</button>'
+  + (me ? a_('login','내 정보') + a_('stars','내 문서함') : '')
+  + (me ? a_('contrib','내 기여 목록') + '<button id="bye">로그아웃</button>' : a_('login','로그인')));
+$('#drawer').onclick = e => {
+  if(e.target.id=='dark'){ const dark = store.get('theme') ? store.get('theme')=='dark' : matchMedia('(prefers-color-scheme:dark)').matches; store.set('theme', dark?'light':'dark'); applyPrefs(); }
+  if(e.target.id=='bye'){ me=null; store.del('me'); location.hash='login'; view(); }
+  if(e.target.closest('a,button')) drawer(false);
+};
+const linksIn = text => [...text.matchAll(/\[\[([^\[\]|#]+)/g)].map(m=>m[1].replace(/^:/,'')).filter(t=>!/^(파일|분류|https?):/.test(t) && !/^[\/.]/.test(t));
+const plainDocs = () => Object.keys(docs).filter(t=>!/^(파일|틀|분류|사용자|연습장):/.test(t) && !/^#(redirect|넘겨주기)/.test(docs[t].text));
+const page = (h,body) => $('#app').innerHTML = `<h1>${h}</h1>${body}`;
+const PAGES = {
+  need: () => page('작성이 필요한 문서', links([...new Set(Object.values(docs).flatMap(d=>linksIn(d.text)))].filter(t=>!docs[t]))),
+  orphan: () => { const used=new Set(Object.entries(docs).flatMap(([t,d])=>linksIn(d.text).filter(x=>x!==t))); page('고립된 문서', links(plainDocs().filter(t=>t!=='대문' && !used.has(t)))); },
+  ocat: () => { const used=new Set(Object.values(docs).flatMap(d=>catsOf(d.text))); page('고립된 분류', links(Object.keys(docs).filter(t=>t.startsWith('분류:') && !used.has(t.slice(3))))); },
+  nocat: () => page('분류가 되지 않은 문서', links(plainDocs().filter(t=>!catsOf(docs[t].text).length))),
+  old: () => page('편집된 지 오래된 문서', plainDocs().filter(t=>docs[t].time).sort((x,y)=>docs[x].time-docs[y].time).slice(0,50).map(t=>`<div>${a_('w/'+enc(t),esc(t))} ${when(docs[t].time)}</div>`).join('') || '<p>아직 없습니다.</p>'),
+  short: () => sized('내용이 짧은 문서',1), long: () => sized('내용이 긴 문서',-1),
+  random: () => { const l=plainDocs(); open('w', l[Math.floor(Math.random()*l.length)] || '대문'); },
+  stars: () => { if(!me) return page('내 문서함','<p><a href="#login">로그인</a>이 필요해요.</p>');
+    const mine=['사용자:'+me.name,'연습장:'+me.name];
+    page('내 문서함', mine.concat(Object.keys(docs).filter(t=>mine.some(m=>t.startsWith(m+'/')))).map(t=>`<div>${a_('w/'+enc(t),esc(t))}${docs[t]?'':' (아직 없음)'}</div>`).join('')); },
+  settings: () => { page('설정','<p><label>화면 <select id="th"><option value="">기기 설정</option><option value="light">밝게</option><option value="dark">어둡게</option></select></label></p><p><label>글자 크기 <select id="fs"><option value="">보통</option><option value="13px">작게</option><option value="17px">크게</option></select></label></p>');
+    for(const [id,key] of [['th','theme'],['fs','font']]){ $('#'+id).value=store.get(key)||''; $('#'+id).onchange=e=>{ store.set(key,e.target.value); applyPrefs(); }; } },
+  contrib: async () => { if(!API_URL||!me) return page('내 기여 목록',needSheet);
+    const {list}=await api({action:'contrib',token:me.token});
+    page('내 기여 목록', list.reverse().map(h=>`<div>${a_('h/'+enc(h.title),esc(h.title))} r${h.rev} · ${when(h.time)}</div>`).join('') || '<p>아직 없습니다.</p>'); },
+  blocks: async () => { if(!API_URL) return page('차단 내역',needSheet);
+    const {list}=await api({action:'blocks'});
+    page('차단 내역', (me?.role==='admin' ? '<p><input id="bn" placeholder="닉네임"> <input id="br" placeholder="사유"> <button data-on="1">차단</button> <button data-on="">해제</button> <span id="msg"></span></p>' : '')
+      + (list.reverse().map(x=>`<div>${esc(x.name)} · ${x.on?'차단':'해제'} · ${esc(x.reason)} · ${esc(x.by)} · ${when(x.time)}</div>`).join('') || '<p>내역이 없습니다.</p>'));
+    document.querySelectorAll('[data-on]').forEach(n=>n.onclick=async()=>{ try{ await api({action:'block',token:me.token,name:$('#bn').value.trim(),reason:$('#br').value,on:!!n.dataset.on}); PAGES.blocks(); }catch(e){ $('#msg').textContent=e.message; } }); },
+  upload: () => { let preset_=''; try{ preset_=decodeURIComponent(location.hash.split('/')[1]||''); }catch(e){}
+    if(!API_URL||!me) return page('파일 올리기', API_URL?'<p><a href="#login">로그인</a>이 필요해요.</p>':needSheet);
+    page('파일 올리기','<p><b>올린 파일은 주소를 아는 누구나 볼 수 있어요. 얼굴 사진이나 개인정보가 담긴 파일, 권한 없는 그림은 올리지 마세요.</b></p><div class="form"><input id="file" type="file" accept="image/png,image/jpeg,image/gif,image/webp"><input id="fn" placeholder="저장할 이름 (예: 세트 프로필.png)"><button id="up">올리기</button><span id="msg" role="status"></span></div>');
+    $('#fn').value=preset_;
+    $('#file').onchange=e=>{ if(!preset_) $('#fn').value=e.target.files[0]?.name||''; };
+    $('#up').onclick=()=>{ const f=$('#file').files[0], name=$('#fn').value.trim(); if(!f||f.size>2e6) return $('#msg').textContent='2MB 이하의 이미지를 고르세요.';
+      const r=new FileReader(); r.onload=async()=>{ $('#up').disabled=true; $('#msg').textContent='올리는 중…';
+        try{ await api({action:'upload',token:me.token,name,type:f.type,data:r.result.split(',')[1]}); await load(); $('#msg').textContent=`완료: [[파일:${name}]]`; }
+        catch(e){ $('#msg').textContent=e.message; $('#up').disabled=false; } };
+      r.readAsDataURL(f); }; }
+};
+function sized(h,dir){ page(h, plainDocs().sort((x,y)=>dir*(docs[x].text.length-docs[y].text.length)).slice(0,50).map(t=>`<div>${a_('w/'+enc(t),esc(t))} ${docs[t].text.length}자</div>`).join('') || '<p>아직 없습니다.</p>'); }
+const baseShow = show;
+show = function(){
+  const [mode,...rest] = location.hash.slice(1).split('/');
+  if(Object.hasOwn(PAGES,mode)) return PAGES[mode]();
+  baseShow();
+  // 파일 문서는 업로드로만 만들고, 문서에는 이미지를 보여 줌
+  if(mode!=='e' && rest.length){ let f=''; try{ f=decodeURIComponent(rest.join('/')); }catch(e){}
+    if(mode==='w' && f.startsWith('파일:')){
+      if(!docs[f]) return open('upload',f.slice(3));
+      $('#app .bar').nextElementSibling.innerHTML=render(`[[${f}|width=100%]]`);
+      if(me?.role!=='admin') $('#ed')?.remove();
+    } }
+};
+
 // 저장한 대문이 없을 때 보여 주는 기본 대문
 const HOME = String.raw`||<tablewidth=100%><tablebordercolor=#43141a><bgcolor=#43141a><color=#fff> {{{+3 '''에빌리오스 위키'''}}}[br]mothy_악의P의 「에빌리오스 시리즈」를 함께 정리하는 위키 ||
 ||<bgcolor=#43141a><color=#fff> 현재 [pagecount]개의 문서 ||
