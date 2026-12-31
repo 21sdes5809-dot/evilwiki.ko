@@ -64,7 +64,16 @@ addEventListener('error',e=>{ document.getElementById('err').textContent='오류
 <script src="config.js"></script>
 <script src="namumark.js"></script>
 <script>
-const API_URL = window.API_URL || '';
+const API_URL = window.API_URL || '', API_KEY = window.API_KEY || '';
+// 소셜 로그인에서 돌아오면 주소의 토큰을 꺼내고 바로 지움
+let social = null;
+{ const h = new URLSearchParams(location.hash.slice(1));
+  if(h.get('access_token') || h.get('error')){ social = {token:h.get('access_token'), error:h.get('error_description')||h.get('error')}; history.replaceState(null,'',location.pathname+'#login'); } }
+const send = async (d,bearer) => {
+  const r = await fetch(API_URL+'/rest/v1/rpc/api',{method:'POST',headers:{apikey:API_KEY,'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},body:JSON.stringify({d})});
+  if(!r.ok) throw new Error('서버 오류 '+r.status);
+  return r.json();
+};
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -77,13 +86,13 @@ let pageTitle = '';
 /* ───── 저장소 ───── */
 async function load(){
   if(API_URL){
-    const r = await (await fetch(API_URL)).json();
+    const r = await send({action:'load'});
     docs = Object.assign(Object.create(null), r.docs); posts = r.posts || [];
   } else Object.assign(docs, JSON.parse(store.get('wiki')||'{}'));
 }
 async function save(title,text,rev,password){
   if(!API_URL){ docs[title]={text,rev:rev+1}; store.set('wiki',JSON.stringify(docs)); return; }
-  const r = await (await fetch(API_URL,{method:'POST',body:JSON.stringify({title,text,rev,password,token:me?.token})})).json();
+  const r = await send({title,text,rev,token:me?.token});
   if(!r.ok) throw new Error(r.error);
   docs[title]={...docs[title],text,rev:r.rev};
 }
@@ -94,12 +103,12 @@ try{ me = JSON.parse(store.get('me')) }catch(e){}
 const personal = t => t.match(/^(사용자|연습장):([^\/]+)/)?.[2];
 const enc = encodeURIComponent;
 async function api(body){
-  const r = await (await fetch(API_URL,{method:'POST',body:JSON.stringify(body)})).json();
+  const r = await send(body);
   if(!r.ok) throw new Error(r.error);
   return r;
 }
 const canEdit = t => !API_URL || !!me && (t==='대문' ? me.role==='admin' : personal(t) ? personal(t)===me.name || me.role==='admin' : !docs[t]?.locked || !!me.role);
-const needSheet = '<p>config.js에 스프레드시트(Apps Script) 주소를 넣어야 쓸 수 있어요.</p>';
+const needSheet = '<p>config.js에 Supabase 주소를 넣어야 쓸 수 있어요.</p>';
 function loginPage(){
   const app=$('#app');
   if(!API_URL) return app.innerHTML='<h1>로그인</h1>'+needSheet;
@@ -108,18 +117,19 @@ function loginPage(){
     $('#out_').onclick=()=>{ me=null; store.del('me'); loginPage(); };
     return;
   }
-  app.innerHTML=`<h1>로그인 · 회원가입</h1>
-    <blockquote style="border-color:var(--red)"><b>절대 개인정보를 입력하지 마세요.</b> 실명, 이메일, 전화번호, 생일 등은 닉네임·비밀번호·문서·토론 어디에도 쓰면 안 됩니다. 계정은 개인이 관리하는 스프레드시트에 저장되며 보안을 보장하지 않습니다. <b>다른 사이트에서 쓰는 비밀번호는 절대 사용하지 마세요.</b></blockquote>
-    <div class="form"><input id="un" placeholder="닉네임 (실명 금지, 2~16자)" aria-label="닉네임" maxlength="16"><input id="up" type="password" placeholder="이 위키 전용 비밀번호 (8자 이상)" aria-label="비밀번호" maxlength="64">
-    <label><input id="agree" type="checkbox"> 개인정보를 입력하지 않겠습니다 (가입 시 필수)</label>
-    <button id="in_">로그인</button><button id="join">회원가입</button><span id="msg" role="status"></span></div>`;
-  const send = async action => {
-    if(action=='signup' && !$('#agree').checked) return $('#msg').textContent='경고를 읽고 체크해 주세요.';
-    $('#msg').textContent='확인 중…';
-    try{ const r=await api({action,name:$('#un').value.trim(),password:$('#up').value}); me={name:r.name,token:r.token,role:r.role}; store.set('me',JSON.stringify(me)); loginPage(); }
+  app.innerHTML=`<h1>로그인</h1>
+    <blockquote style="border-color:var(--red)">로그인 확인을 위해 계정 정보(Google은 이메일 등)가 로그인 서버(Supabase)에 저장됩니다. 위키에는 직접 정한 <b>닉네임만</b> 보입니다. <b>닉네임·문서·토론에 실명 등 개인정보를 쓰지 마세요.</b></blockquote>
+    <div class="form">${social?.token?'<input id="un" placeholder="닉네임 (실명 금지, 2~16자)" maxlength="16"><button id="join">이 닉네임으로 시작</button>':'<button id="google">Google로 로그인</button><button id="naver" style="background:#03c75a;color:#fff">네이버로 로그인</button>'}<span id="msg" role="status">${esc(social?.error||'')}</span></div>`;
+  const go = p => location.href = `${API_URL}/auth/v1/authorize?provider=${p}&redirect_to=${enc(location.origin+location.pathname)}`;
+  const finish = async name => {
+    try{ const r=await send({action:'oauth',name},social.token);
+      if(!r.ok) throw new Error(r.error);
+      if(r.need_name) return $('#msg').textContent='처음이시네요. 닉네임을 정해 주세요.';
+      me={name:r.name,token:r.token,role:r.role}; store.set('me',JSON.stringify(me)); loginPage(); }
     catch(e){ $('#msg').textContent=e.message; }
   };
-  $('#in_').onclick=()=>send('login'); $('#join').onclick=()=>send('signup');
+  if(social?.token){ $('#join').onclick=()=>finish($('#un').value.trim()); finish(''); }
+  else { $('#google').onclick=()=>go('google'); $('#naver').onclick=()=>go('custom:naver'); }
 }
 // 토론 내용은 문법을 해석하지 않고 글자 그대로 보여줌
 function talkPage(doc,id){
@@ -567,7 +577,7 @@ const PAGES = {
     let out;
     try{ const {list}=await api({action:'contrib',token:me.token});
       out=list.reverse().map(h=>`<div>${a_('h/'+enc(h.title),esc(h.title))} r${h.rev} · ${when(h.time)}</div>`).join('') || '<p>아직 기여한 문서가 없습니다.</p>';
-    }catch(e){ out=`<p>기여 목록을 불러오지 못했어요: ${esc(e.message)}<br>Code.gs를 새 버전으로 다시 배포했는지 확인하세요.</p>`; }
+    }catch(e){ out=`<p>기여 목록을 불러오지 못했어요: ${esc(e.message)}<br>잠시 뒤 다시 시도하세요.</p>`; }
     if(location.hash==='#contrib') page('내 기여 목록',out); },
   blocks: async () => { if(!API_URL) return page('차단 내역',needSheet);
     const {list}=await api({action:'blocks'});
@@ -580,12 +590,18 @@ const PAGES = {
     $('#fn').value=preset_;
     $('#file').onchange=e=>{ if(!preset_) $('#fn').value=e.target.files[0]?.name||''; };
     $('#up').onclick=()=>{ const f=$('#file').files[0], name=$('#fn').value.trim(); if(!f||f.size>2e6) return $('#msg').textContent='2MB 이하의 이미지를 고르세요.';
-      const r=new FileReader(); r.onload=async()=>{ $('#up').disabled=true; $('#msg').textContent='올리는 중…';
-        try{ await api({action:'upload',token:me.token,name,type:f.type,data:r.result.split(',')[1]}); await load(); $('#msg').textContent=`완료: [[파일:${name}]]`; }
-        catch(e){ $('#msg').textContent=e.message; $('#up').disabled=false; } };
-      r.readAsDataURL(f); }; }
+      (async()=>{ $('#up').disabled=true; $('#msg').textContent='올리는 중…';
+        try{ const {path}=await api({action:'upload',token:me.token,name});
+          const up=await fetch(`${API_URL}/storage/v1/object/files/${path}`,{method:'POST',headers:{apikey:API_KEY,'Content-Type':f.type},body:f});
+          if(!up.ok) throw new Error('파일 전송 실패 '+up.status);
+          await api({action:'uploaded',token:me.token,path}); await load(); $('#msg').textContent=`완료: [[파일:${name}]]`; }
+        catch(e){ $('#msg').textContent=e.message; $('#up').disabled=false; } })(); }; }
 };
 function sized(h,dir){ page(h, plainDocs().sort((x,y)=>dir*(docs[x].text.length-docs[y].text.length)).slice(0,50).map(t=>`<div>${a_('w/'+enc(t),esc(t))} ${docs[t].text.length}자</div>`).join('') || '<p>아직 없습니다.</p>'); }
+// 최초 1회: 소셜 로그인 직후 #setup 에서 설정 코드를 넣으면 그 계정이 관리자(lien)
+PAGES.setup = () => { if(!social?.token) return page('관리자 설정','<p><a href="#login">Google 또는 네이버로 로그인</a>한 직후, 닉네임을 정하기 전에 주소 끝을 #setup으로 바꿔 주세요.</p>');
+  page('관리자 설정','<div class="form"><input id="sc" placeholder="설정 코드"><button id="sg">이 계정을 관리자로</button><span id="msg" role="status"></span></div>');
+  $('#sg').onclick=async()=>{ try{ const r=await send({action:'claim_admin',code:$('#sc').value.trim()},social.token); if(!r.ok) throw new Error(r.error); me=null; store.del('me'); location.hash='login'; }catch(e){ $('#msg').textContent=e.message; } }; };
 const baseShow = show;
 show = function(){
   const [mode,...rest] = location.hash.slice(1).split('/');
@@ -628,7 +644,7 @@ const HOME = String.raw`||<tablewidth=100%><tablebordercolor=#43141a><bgcolor=#4
 `;
 load().then(async()=>{
   docs['대문'] ||= {text:HOME, rev:0};
-  if(API_URL && me) try{ me.role=(await api({action:'me',token:me.token})).role; store.set('me',JSON.stringify(me)); }catch(e){}
+  if(API_URL && me) try{ me.role=(await api({action:'me',token:me.token})).role; store.set('me',JSON.stringify(me)); }catch(e){ if(/로그인/.test(e.message)){ me=null; store.del('me'); } }
   onhashchange=view; view(); })
   .catch(()=>$('#app').textContent='문서를 불러오지 못했습니다. API_URL과 Apps Script 배포 설정을 확인하세요.');
 </script>
