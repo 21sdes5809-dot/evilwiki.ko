@@ -1,2 +1,3 @@
-// Apps Script 웹 앱 주소(/exec). 비우면 이 브라우저에만 저장됩니다.
-window.API_URL = 'https://script.google.com/macros/s/AKfycbztGKBpssdj9XD9ChA8_lDITV8uzydyWWiSIvtlcrfq__DhXX2mWjer8UfvUxlmfeLTOg/exec';
+// Supabase 프로젝트 주소와 공개용(publishable) 키. 공개해도 되는 값입니다.
+window.API_URL = 'https://lskiyenocxivhcirjgeq.supabase.co';
+window.API_KEY = 'sb_publishable_XSddOo_bdbnLcSGRs4YYyA_KXeTa5tw';
