@@ -562,9 +562,13 @@ const PAGES = {
     page('내 문서함', mine.concat(Object.keys(docs).filter(t=>mine.some(m=>t.startsWith(m+'/')))).map(t=>`<div>${a_('w/'+enc(t),esc(t))}${docs[t]?'':' (아직 없음)'}</div>`).join('')); },
   settings: () => { page('설정','<p><label>화면 <select id="th"><option value="">기기 설정</option><option value="light">밝게</option><option value="dark">어둡게</option></select></label></p><p><label>글자 크기 <select id="fs"><option value="">보통</option><option value="13px">작게</option><option value="17px">크게</option></select></label></p>');
     for(const [id,key] of [['th','theme'],['fs','font']]){ $('#'+id).value=store.get(key)||''; $('#'+id).onchange=e=>{ store.set(key,e.target.value); applyPrefs(); }; } },
-  contrib: async () => { if(!API_URL||!me) return page('내 기여 목록',needSheet);
-    const {list}=await api({action:'contrib',token:me.token});
-    page('내 기여 목록', list.reverse().map(h=>`<div>${a_('h/'+enc(h.title),esc(h.title))} r${h.rev} · ${when(h.time)}</div>`).join('') || '<p>아직 없습니다.</p>'); },
+  contrib: async () => { if(!API_URL||!me) return page('내 기여 목록',API_URL?'<p><a href="#login">로그인</a>이 필요해요.</p>':needSheet);
+    page('내 기여 목록','<p>불러오는 중…</p>');
+    let out;
+    try{ const {list}=await api({action:'contrib',token:me.token});
+      out=list.reverse().map(h=>`<div>${a_('h/'+enc(h.title),esc(h.title))} r${h.rev} · ${when(h.time)}</div>`).join('') || '<p>아직 기여한 문서가 없습니다.</p>';
+    }catch(e){ out=`<p>기여 목록을 불러오지 못했어요: ${esc(e.message)}<br>Code.gs를 새 버전으로 다시 배포했는지 확인하세요.</p>`; }
+    if(location.hash==='#contrib') page('내 기여 목록',out); },
   blocks: async () => { if(!API_URL) return page('차단 내역',needSheet);
     const {list}=await api({action:'blocks'});
     page('차단 내역', (me?.role==='admin' ? '<p><input id="bn" placeholder="닉네임"> <input id="br" placeholder="사유"> <button data-on="1">차단</button> <button data-on="">해제</button> <span id="msg"></span></p>' : '')
