@@ -114,7 +114,12 @@ function loginPage(){
   if(!API_URL) return app.innerHTML='<h1>로그인</h1>'+needSheet;
   if(me){
     app.innerHTML=`<h1>${esc(me.name)} 님</h1><p><a href="#w/${enc('사용자:'+me.name)}">내 프로필 문서</a><br><a href="#w/${enc('연습장:'+me.name)}">내 연습장</a><br><a href="#d">토론</a>${me.role==='admin'?'<br><a href="#adm">유저 관리</a>':''}</p><button id="out_">로그아웃</button>`;
-    $('#out_').onclick=()=>{ me=null; store.del('me'); loginPage(); };
+    $('#out_').onclick=()=>{
+      me=null;
+      store.del('me');
+      history.replaceState(null,'',location.pathname); // 주소의 인증 정보 제거
+      location.reload(); // social 값 초기화
+    };
     return;
   }
   app.innerHTML=`<h1>로그인</h1>
