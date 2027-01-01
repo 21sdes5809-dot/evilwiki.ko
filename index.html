@@ -87,7 +87,7 @@ let pageTitle = '';
 async function load(){
   if(API_URL){
     const r = await send({action:'load'});
-    docs = Object.assign(Object.create(null), r.docs); posts = r.posts || [];
+    const home = docs['대문']; docs = Object.assign(Object.create(null), r.docs); posts = r.posts || []; if(home && !docs['대문']) docs['대문']=home;
   } else Object.assign(docs, JSON.parse(store.get('wiki')||'{}'));
 }
 async function save(title,text,rev,password){
@@ -113,7 +113,22 @@ function loginPage(){
   const app=$('#app');
   if(!API_URL) return app.innerHTML='<h1>로그인</h1>'+needSheet;
   if(me){
-    app.innerHTML=`<h1>${esc(me.name)} 님</h1><p><a href="#w/${enc('사용자:'+me.name)}">내 프로필 문서</a><br><a href="#w/${enc('연습장:'+me.name)}">내 연습장</a><br><a href="#d">토론</a>${me.role==='admin'?'<br><a href="#adm">유저 관리</a>':''}</p><button id="out_">로그아웃</button>`;
+    app.innerHTML=`<h1>${esc(me.name)} 님</h1><p><a href="#w/${enc('사용자:'+me.name)}">내 프로필 문서</a><br><a href="#w/${enc('연습장:'+me.name)}">내 연습장</a><br><a href="#d">토론</a>${me.role==='admin'?'<br><a href="#adm">유저 관리</a>':''}</p><button id="out_">로그아웃</button>
+      <h2>닉네임 변경</h2><div class="form"><input id="rn" placeholder="새 닉네임 (실명 금지, 2~16자)" maxlength="16"><button id="rename">변경</button></div>
+      ${me.role==='admin'?'':'<h2>탈퇴</h2><div class="form"><p>사용자 문서와 연습장이 <b>영구 삭제</b>되며 되돌릴 수 없어요.</p><input id="wc" placeholder="확인을 위해 현재 닉네임 입력"><button id="withdraw" style="color:var(--red)">탈퇴하기</button></div>'}<p id="msg" role="status"></p>`;
+    const run = async (button,body,done) => {
+      button.disabled=true; $('#msg').textContent='처리 중…';
+      try{ const r=await api({...body,token:me.token}); done(r); }
+      catch(e){ $('#msg').textContent=e.message; button.disabled=false; }
+    };
+    $('#rename').onclick = e => run(e.target,{action:'rename',name:$('#rn').value.trim()}, async r => {
+      me.name=r.name; store.set('me',JSON.stringify(me)); await load(); loginPage(); $('#msg').textContent='닉네임을 바꿨어요.'; });
+    if($('#withdraw')) $('#withdraw').onclick = e => {
+      if($('#wc').value.trim()!==me.name) return $('#msg').textContent='현재 닉네임을 똑같이 입력해 주세요.';
+      run(e.target,{action:'withdraw',confirm:me.name}, () => {
+        for(const t of Object.keys(docs)) if(personal(t)===me.name) store.del('draft:'+t);
+        me=null; store.del('me'); history.replaceState(null,'',location.pathname); location.reload(); });
+    };
     $('#out_').onclick=()=>{
       me=null;
       store.del('me');
@@ -124,7 +139,7 @@ function loginPage(){
   }
   app.innerHTML=`<h1>로그인</h1>
     <blockquote style="border-color:var(--red)">로그인 확인을 위해 계정 정보(Google은 이메일 등)가 로그인 서버(Supabase)에 저장됩니다. 위키에는 직접 정한 <b>닉네임만</b> 보입니다. <b>닉네임·문서·토론에 실명 등 개인정보를 쓰지 마세요.</b></blockquote>
-    <div class="form">${social?.token?'<input id="un" placeholder="닉네임 (실명 금지, 2~16자)" maxlength="16"><button id="join">이 닉네임으로 시작</button>':'<button id="google">Google로 로그인</button><button id="naver" style="background:#03c75a;color:#fff">네이버로 로그인</button>'}<span id="msg" role="status">${esc(social?.error||'')}</span></div>`;
+    <div class="form">${social?.token?'<input id="un" placeholder="닉네임 (실명 금지, 2~16자)" maxlength="16"><button id="join">이 닉네임으로 시작</button>':'<button id="google">Google로 로그인</button><button id="x" style="background:#000;color:#fff">X로 로그인</button>'}<span id="msg" role="status">${esc(social?.error||'')}</span></div>`;
   const go = p => location.href = `${API_URL}/auth/v1/authorize?provider=${p}&redirect_to=${enc(location.origin+location.pathname)}`;
   const finish = async name => {
     try{ const r=await send({action:'oauth',name},social.token);
@@ -134,7 +149,7 @@ function loginPage(){
     catch(e){ $('#msg').textContent=e.message; }
   };
   if(social?.token){ $('#join').onclick=()=>finish($('#un').value.trim()); finish(''); }
-  else { $('#google').onclick=()=>go('google'); $('#naver').onclick=()=>go('custom:naver'); }
+  else { $('#google').onclick=()=>go('google'); $('#x').onclick=()=>go('x'); }
 }
 // 토론 내용은 문법을 해석하지 않고 글자 그대로 보여줌
 function talkPage(doc,id){
@@ -558,7 +573,7 @@ $('#user').onclick = () => popup((me ? `<b>${esc(me.name)}</b>` : '') + a_('sett
   + (me ? a_('contrib','내 기여 목록') + '<button id="bye">로그아웃</button>' : a_('login','로그인')));
 $('#drawer').onclick = e => {
   if(e.target.id=='dark'){ const dark = store.get('theme') ? store.get('theme')=='dark' : matchMedia('(prefers-color-scheme:dark)').matches; store.set('theme', dark?'light':'dark'); applyPrefs(); }
-  if(e.target.id=='bye'){ me=null; store.del('me'); location.hash='login'; view(); }
+  if(e.target.id=='bye'){ me=null; store.del('me'); history.replaceState(null,'',location.pathname); location.reload(); }
   if(e.target.closest('a,button')) drawer(false);
 };
 const linksIn = text => [...text.matchAll(/\[\[([^\[\]|#]+)/g)].map(m=>m[1].replace(/^:/,'')).filter(t=>!/^(파일|분류|https?):/.test(t) && !/^[\/.]/.test(t));
@@ -604,7 +619,7 @@ const PAGES = {
 };
 function sized(h,dir){ page(h, plainDocs().sort((x,y)=>dir*(docs[x].text.length-docs[y].text.length)).slice(0,50).map(t=>`<div>${a_('w/'+enc(t),esc(t))} ${docs[t].text.length}자</div>`).join('') || '<p>아직 없습니다.</p>'); }
 // 최초 1회: 소셜 로그인 직후 #setup 에서 설정 코드를 넣으면 그 계정이 관리자(lien)
-PAGES.setup = () => { if(!social?.token) return page('관리자 설정','<p><a href="#login">Google 또는 네이버로 로그인</a>한 직후, 닉네임을 정하기 전에 주소 끝을 #setup으로 바꿔 주세요.</p>');
+PAGES.setup = () => { if(!social?.token) return page('관리자 설정','<p><a href="#login">Google 또는 X로 로그인</a>한 직후, 닉네임을 정하기 전에 주소 끝을 #setup으로 바꿔 주세요.</p>');
   page('관리자 설정','<div class="form"><input id="sc" placeholder="설정 코드"><button id="sg">이 계정을 관리자로</button><span id="msg" role="status"></span></div>');
   $('#sg').onclick=async()=>{ try{ const r=await send({action:'claim_admin',code:$('#sc').value.trim()},social.token); if(!r.ok) throw new Error(r.error); me=null; store.del('me'); location.hash='login'; }catch(e){ $('#msg').textContent=e.message; } }; };
 const baseShow = show;
