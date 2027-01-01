@@ -40,6 +40,10 @@ header button{color:#fff;background:none;border-color:#ffffff55;cursor:pointer}
 #drawer button{border:0;padding:0;background:none;color:var(--link);cursor:pointer;text-decoration:underline}
 dialog{width:min(600px,92vw);max-height:85vh;box-sizing:border-box;background:var(--paper);color:var(--ink);border:1px solid var(--line)}
 dialog::backdrop{background:#0008} #close{float:right} #syn td{white-space:pre-wrap;font-family:monospace}
+#q{flex:1 1 220px;min-width:0}
+#sug{background:var(--paper);border-bottom:1px solid var(--line);max-height:60vh;overflow-y:auto}
+#sug a{display:block;padding:9px 16px;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line)}
+#sug a:hover,#sug a:focus{background:var(--bg)}
 </style>
 </head>
 <body>
@@ -49,7 +53,8 @@ dialog::backdrop{background:#0008} #close{float:right} #syn td{white-space:pre-w
 <button id="tools" aria-label="도구">🧰</button><button id="user" aria-label="사용자 메뉴">👤</button>
 <input id="q" type="search" placeholder="문서 검색 또는 새 제목" aria-label="문서 검색">
 </header>
-<nav id="drawer" hidden><small>버전 13</small><a href="#w/대문">대문</a><a href="#all">문서 목록</a><button id="help">문법 도움말</button><a href="#d">토론</a><a href="#rq">편집 요청 목록</a><a href="#login">로그인 / 내 계정</a>
+<nav id="sug" aria-label="검색 결과" hidden></nav>
+<nav id="drawer" hidden><small>버전 14</small><a href="#w/대문">대문</a><a href="#all">문서 목록</a><button id="help">문법 도움말</button><a href="#d">토론</a><a href="#rq">편집 요청 목록</a><a href="#login">로그인 / 내 계정</a>
 <a href="#new">새 문서 만들기</a><a href="#t">틀 목록</a><a href="#c">분류 목록</a></nav>
 <dialog id="guide" aria-label="문법 도움말"><button id="close">닫기</button><h2>문법 도움말</h2><div class="tw"><table id="syn"></table></div></dialog>
 <div class="sins"></div>
@@ -528,8 +533,32 @@ function fold(h){
 $('#q').onkeydown = e => {
   const t = e.target.value.trim();
   if(e.key!='Enter' || e.isComposing || !t) return;
-  e.target.value = ''; open('w',t);
+  e.target.value = ''; $('#sug').hidden = true; open('w',t);
 };
+/* ───── 검색어 자동 완성 ───── */
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+// NFKD: 조합 중인 글자(바ㅂ)도 바보와 맞도록 자모 단위로 비교
+const norm = t => t.normalize('NFKD').toLowerCase().replace(/\s/g,'');
+const chosung = t => [...t.replace(/\s/g,'')].map(c=>{ const n=c.charCodeAt(0)-0xAC00; return n>=0 && n<11172 ? CHO[Math.floor(n/588)] : c.toLowerCase(); }).join('');
+function suggest(){
+  const raw=$('#q').value.trim(), box=$('#sug'); if(!raw) return box.hidden=true;
+  const q=norm(raw), onlyCho=/^[ㄱ-ㅎ]+$/.test(raw);
+  // 순서: 정확히 일치 → 앞부분 일치 → 중간 포함 → 초성 일치
+  const rank = t => { const n=norm(t); if(n===q) return 0; if(n.startsWith(q)) return 1; if(n.includes(q)) return 2;
+    if(onlyCho){ const c=chosung(t); if(c.startsWith(raw)) return 3; if(c.includes(raw)) return 4; } return -1; };
+  const found=[...new Set(Object.keys(docs).concat(autoCats()))].map(t=>[rank(t),t]).filter(x=>x[0]>=0)
+    .sort((a,b)=>a[0]-b[0] || a[1].localeCompare(b[1],'ko')).slice(0,20);
+  box.innerHTML = found.map(x=>`<a href="#w/${enc(x[1])}">${esc(x[1])}</a>`).join('')
+    + (found.some(x=>x[0]===0) ? '' : `<a href="#w/${enc(raw)}">‘${esc(raw)}’ 문서로 이동</a>`);
+  box.hidden=false;
+}
+$('#q').oninput = suggest;
+$('#q').onfocus = suggest;
+$('#q').addEventListener('keydown', e => { if(e.key==='Escape') $('#sug').hidden=true; });
+document.addEventListener('click', e => {
+  if(e.target.closest('#sug a')){ $('#q').value=''; $('#q').blur(); $('#sug').hidden=true; }
+  else if(!e.target.closest('#q,#sug')) $('#sug').hidden=true;
+});
 const drawer = on => { $('#drawer').hidden = !on; $('#menu').setAttribute('aria-expanded',on); };
 $('#menu').onclick = () => drawer($('#drawer').hidden);
 $('#drawer').onclick = e => e.target.closest('a,#help') && drawer(false);
