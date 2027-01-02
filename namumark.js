@@ -19,7 +19,31 @@ function readable(css){
   const v=(n,light,dark)=>`--${n}:light-dark(${[0,1].map(m=>lum(bg[m]||bg[0])>.18?light:dark).join(',')});`;
   return `color:light-dark(${out[0]},${out[1]});`+v('link','#4b1f73','#dcc0fa')+v('red','#8f1d16','#ffb4ab');
 }
+/* 클래스 이름에는 u- 를 붙여 위키 화면의 클래스와 섞이지 않게 함 */
+const userClass = c => c.split(/\s+/).filter(x=>/^[\w가-힣-]+$/.test(x)).map(x=>'u-'+x).join(' ');
+function scopeCss(css, scope){
+  css=css.replace(/\/\*[\s\S]*?\*\//g,'');
+  if(/url\s*\(|image-set|expression|behavior|@|\\|</i.test(css)) return '';
+  return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([,sel,body])=>{
+    const s=sel.split(',').map(x=>x.trim()).filter(Boolean).map(x=>scope+' '+x.replace(/\.([\w가-힣-]+)/g,'.u-$1')).join(',');
+    const b=body.split(';').filter(d=>!/position\s*:\s*(fixed|sticky)|z-index/i.test(d)).join(';');
+    return s ? s+'{'+b+'}' : '';
+  }).join('');
+}
+// onclick="add-class,대상,클래스;remove-class,대상,클래스"
+if(typeof document!=='undefined' && document.addEventListener) document.addEventListener('click', e=>{
+  const el=e.target.closest?.('[data-click]'); if(!el || e.target.closest('a[href]')) return;
+  const root=el.closest('.wk'); if(!root) return;
+  for(const act of el.dataset.click.split(';')){
+    const [op,target,cls]=act.split(',').map(x=>(x||'').trim());
+    const fn={'add-class':'add','remove-class':'remove','toggle-class':'toggle'}[op];
+    const t=userClass(target||'').split(' ')[0], c=userClass(cls||'').split(' ')[0];
+    if(fn && t && c) root.querySelectorAll('.'+t).forEach(n=>n.classList[fn](c));
+  }
+});
+let renderCount = 0;
 function render(src){
+  const scope = 'wk-'+(++renderCount);
   const ctx = {stash:[], notes:[], shown:0, heads:[], cats:[], level:[]};
   const keep = h => '\u0001'+(ctx.stash.push(h)-1)+'\u0001';
 
@@ -37,7 +61,7 @@ function render(src){
       if(s[i]==='\\'){ out+=s.slice(i,i+2); i+=2; continue; }
       if(s.startsWith('{{{',i)){
         let d=1, j=i+3;
-        while(j<s.length && d){ if(s.startsWith('{{{',j)){d++;j+=3} else if(s.startsWith('}}}',j)){d--;j+=3} else j++; }
+        while(j<s.length && d){ if(s[j]==='\\'){j+=2} else if(s.startsWith('{{{',j)){d++;j+=3} else if(s.startsWith('}}}',j)){d--;j+=3} else j++; }
         if(!d){ out+=keep(brace(s.slice(i+3,j-3))); i=j; continue; }
       }
       out+=s[i++];
@@ -48,14 +72,16 @@ function render(src){
   let cls_css='';
   function brace(b){
     let m;
+    if(m=b.match(/^#!style\s([\s\S]*)$/)) return `<style>${scopeCss(m[1],'.'+scope)}</style>`;
     if(m=b.match(/^#!wiki([^\n]*)\n?([\s\S]*)$/)){
-      const st=m[1].match(/(?<!dark-)style=(["'])(.*?)\1/), dk=m[1].match(/dark-style=(["'])(.*?)\1/);
-      let cls='';
-      if(dk && safeStyle(dk[2])){ cls='d'+Math.random().toString(36).slice(2,8);
-        const rule=safeStyle(dk[2]).replace(/&quot;/g,"'").replace(/[{}<>]/g,'').split(';').filter(x=>x.includes(':')).map(x=>x+' !important').join(';');
-        cls_css=`<style>@media(prefers-color-scheme:dark){.${cls}{${rule}}}</style>`; }
-      const head=cls?cls_css:'';
-      return `${head}<div class="${cls}" style="${st?safeStyle(st[2]):''}">${sub(m[2])}</div>`;
+      const head=m[1], attr = n => head.match(new RegExp('(?:^|\\s)'+n+'=(["\'])(.*?)\\1'))?.[2] || '';
+      const style=safeStyle(attr('style')), dark=safeStyle(attr('dark-style')), click=attr('onclick');
+      const tag=['a','span','div'].includes(attr('tag')) ? attr('tag') : 'div';
+      let cls=userClass(attr('class')), css='';
+      if(dark){ const d='d'+Math.random().toString(36).slice(2,8); cls+=' '+d;
+        const rule=dark.replace(/&quot;/g,"'").replace(/[{}<>]/g,'').split(';').filter(x=>x.includes(':')).map(x=>x+' !important').join(';');
+        css=`<style>@media(prefers-color-scheme:dark){.${d}{${rule}}}</style>`; }
+      return `${css}<${tag} class="${cls.trim()}" style="${click?'cursor:pointer;':''}${style}"${click?` data-click="${esc(click)}"`:''}>${sub(m[2])}</${tag}>`;
     }
     if(m=b.match(/^#!folding([^\n]*)\n?([\s\S]*)$/)) return `<details><summary>${inline(m[1].trim()||'펼치기')}</summary>${sub(m[2])}</details>`;
     if(m=b.match(/^#!syntax\s+\S+\n([\s\S]*)$/)) return `<pre><code>${esc(m[1])}</code></pre>`;
@@ -201,5 +227,5 @@ function render(src){
   html=html.split('\u0002').join(toc);
   for(let n=0;n<10 && html.includes('\u0001');n++) html=html.replace(/\u0001(\d+)\u0001/g,(_,i)=>ctx.stash[i]);
   if(ctx.cats.length) html=`<div class="cats">분류: ${ctx.cats.map(c=>`<a href="#w/${encodeURIComponent('분류:'+c)}">${esc(c)}</a>`).join(' | ')}</div>`+html;
-  return html;
+  return `<div class="wk ${scope}"><style>.${scope} .u-code{display:inline;font-family:monospace;background:var(--bg);padding:0 4px}</style>${html}</div>`;
 }
